@@ -322,7 +322,8 @@ async function release(ctx) {
     await ui.click("Trimite în producție");
     await ui.waitText(/Deschide lucrarea în Atelier/, 25000);
     await ui.go(jobPath);
-    ctx.check("REL-3b the release remains after the sheet is opened again", await ui.canClick(/Deschide lucrarea în Atelier/) && !(await ui.canClick("Trimite în producție")));
+    await ui.waitText(/Deschide lucrarea în Atelier/, 25000);
+    ctx.check("REL-3b the release remains after the sheet is opened again", await ui.canClick("Deschide lucrarea în Atelier") && !(await ui.canClick("Trimite în producție")));
     const job = await ui.api(`/api/jobs/${encodeURIComponent(ctx.state.ids.jobId)}`);
     const planId = job.body?.execution?.planId;
     const plan = await ui.api(`/api/execution-plans/${encodeURIComponent(planId)}`);
