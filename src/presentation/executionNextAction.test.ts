@@ -75,6 +75,13 @@ describe("presentExecutionNextAction", () => {
     expect(presentExecutionNextAction(task({ canAssignProvider: true }), true)).toBe(
       "Alocare utilaj / zonă necesară",
     );
+    expect(presentExecutionNextAction(task({
+      canAssignProvider: true,
+      requiresProvider: true,
+      assignmentLabel: "Nealocat",
+      eligibleProviders: [{ id: "mch:1", kind: "MACHINE", kindLabel: "Utilaj", label: "CNC 1" }, { id: "mch:2", kind: "MACHINE", kindLabel: "Utilaj", label: "CNC 2" }],
+      startBlockReason: "active_work_elsewhere",
+    }), true)).toBe("Ieși din operația la care lucrezi înainte să intri în alta.");
     expect(presentExecutionNextAction(task({ canComplete: true }), true)).toBe(
       "Poate fi finalizată",
     );

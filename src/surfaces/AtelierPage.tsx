@@ -75,6 +75,7 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
   const shownTasks = tasks.filter(task => matchesSearch(query, [presentInboxContext(task), task.processLabel, task.scopeLabel, task.providerLabel ?? "", presentInboxLane(task).reason]));
   const laneOrder: InboxTaskLane[] = [
     "in_progress_mine",
+    "waiting_operator",
     "available_ready",
     "available_needs_provider",
     "waiting_dependencies",
@@ -88,6 +89,7 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
     }))
     .filter((group) => group.tasks.length > 0);
   const inProgressCount = tasks.filter((task) => task.lane === "in_progress_mine").length;
+  const occupiedCount = tasks.filter((task) => task.lane === "waiting_operator").length;
   const readyCount = tasks.filter((task) => task.lane === "available_ready").length;
   const needsProviderCount = tasks.filter((task) => task.lane === "available_needs_provider").length;
   const waitingCount = tasks.filter((task) => task.lane === "waiting_dependencies").length;
@@ -286,6 +288,7 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
             {inbox.status === "success" ? (
               <>
                 <span>{inProgressCount} în lucru de tine</span>
+                {occupiedCount > 0 ? <span>{occupiedCount} așteaptă să termini operația în lucru</span> : null}
                 <span>{readyCount} pot fi pornite</span>
                 {needsProviderCount > 0 ? (
                   <span>{needsProviderCount} necesită alocare</span>
@@ -330,9 +333,6 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
             {laneGroups.map((group) => (
               <section key={group.lane} className="atelier-lane" data-lane={group.lane} aria-labelledby={`atelier-lane-${group.lane}`}>
               <h2 className="atelier-lane__title" id={`atelier-lane-${group.lane}`}>{group.label}{" "}<span>{group.tasks.length}</span></h2>
-              {group.lane === "available_needs_provider" && inProgressCount > 0 ? (
-                <p className="atelier-lane__note">Ai o operație în lucru. Până ieși din ea, și operațiile cu un singur utilaj eligibil apar aici; acel utilaj se asociază automat când pornești operația.</p>
-              ) : null}
               <Worklist
                 variant="operational"
                 label={group.label}

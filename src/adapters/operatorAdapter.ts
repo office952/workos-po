@@ -44,6 +44,7 @@ const INBOX_LANES: readonly InboxTaskLane[] = [
   "in_progress_mine",
   "available_ready",
   "available_needs_provider",
+  "waiting_operator",
   "waiting_dependencies",
   "blocked_material",
 ];
@@ -70,6 +71,7 @@ export function presentInboxTasks(payload: unknown): InboxTaskTransport[] {
     ["in_progress_mine", inbox.inProgressMine],
     ["available_ready", inbox.availableReady],
     ["available_needs_provider", inbox.availableNeedsProvider],
+    ["waiting_operator", inbox.waitingOperator],
     ["waiting_dependencies", inbox.waitingDependencies],
     ["blocked_material", inbox.blockedMaterial],
   ];

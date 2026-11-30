@@ -554,6 +554,19 @@ export function projectExecutionPlanView(
           : "Alege furnizorul extern."
       : null;
     const internalClaim = mode === "INTERNAL" && canClaimStart;
+    const operatorOccupied =
+      blockedByElsewhere &&
+      waitingFor.length === 0 &&
+      !materialBlocked &&
+      mode === "INTERNAL" &&
+      task.status === "PLANNED" &&
+      currentOperatorId !== null &&
+      plannedExecutorStartError(
+        currentOperatorId,
+        task.requiredCapabilityId as ProductionCapabilityClassId,
+        people,
+        eligibility,
+      ) === null;
     return {
       ...task,
       participants: [...new Map((task.workSessions ?? []).map(s => [s.personId, { personId: s.personId, label: s.personLabel,
@@ -598,7 +611,7 @@ export function projectExecutionPlanView(
       canAssignExecutor: false,
       canStart: internalClaim,
       canClaimStart: internalClaim,
-      startBlockReason: blockedByElsewhere && joinReady
+      startBlockReason: operatorOccupied
         ? "active_work_elsewhere"
         : plannedStartBlockReason(
             task,

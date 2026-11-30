@@ -22,7 +22,7 @@ Local ports and synthetic roots are engineering infrastructure, not a second way
 
 ## State
 
-Waves 0–5 are Owner-accepted as local work and are consolidated on `feat/canonical-foundation-wave-0`. Master Product Baseline V1 is accepted with limitations. The general audit is closed. `origin/main` at the baseline was `d0ea8e9d564fb433118e0d8c72f7c072bad5c037`. Merge is a separate Owner GO.
+Waves 0–5 are Owner-accepted and integrated on `main` by PR #144 (`56b23d8dabea5577111d35fc35dce53b20c9b623`). Master Product Baseline V1 is accepted with limitations. The general audit is closed. R01 stabilization is in execution on its own branch and is not merged.
 
 What is in place: clients, requests, catalog templates, configurator, issued quotes, orders, jobs, execution plans, atelier, and production completion as a distinct state from delivery.
 
@@ -32,7 +32,7 @@ Inventory denominators, not certificates: 18 ownership zones, 32 capabilities, 4
 
 ## Rules that need an Owner GO
 
-Do not add a second engine, a client fork, or a component library. Do not rewrite an issued quote when formulas change. Do not treat production completed as delivered or installed. Do not deploy, migrate a real database, or write real Cloud data. Do not start R01 from this document.
+Do not add a second engine, a client fork, or a component library. Do not rewrite an issued quote when formulas change. Do not treat production completed as delivered or installed. Do not deploy, migrate a real database, or write real Cloud data. Do not start R02 from this document.
 
 ## How to work
 
