@@ -122,7 +122,35 @@ describe("dev operator mode gates", () => {
         NODE_ENV: "production",
         WORKOS_DEV_OPERATOR_BYPASS: "1",
       }),
-    ).toThrow(/forbidden when NODE_ENV=production/);
+    ).toThrow(/allowed only when NODE_ENV is development or test/);
+  });
+
+  it("fails closed when the bypass flag is set and NODE_ENV is omitted", () => {
+    expect(isDevOperatorModeEnabled({ WORKOS_DEV_OPERATOR_BYPASS: "1" })).toBe(false);
+    expect(() =>
+      assertDevOperatorConfigSafe({ WORKOS_DEV_OPERATOR_BYPASS: "1" }),
+    ).toThrow(/allowed only when NODE_ENV is development or test/);
+  });
+
+  it("enables the bypass only for development or test when the flag is 1", () => {
+    const environments = [undefined, "production", "development", "test"] as const;
+    for (const nodeEnv of environments) {
+      for (const flag of ["1", "0", undefined] as const) {
+        const env: NodeJS.ProcessEnv = {};
+        if (nodeEnv !== undefined) env.NODE_ENV = nodeEnv;
+        if (flag !== undefined) env.WORKOS_DEV_OPERATOR_BYPASS = flag;
+        const enabled = isDevOperatorModeEnabled(env);
+        const allowed = (nodeEnv === "development" || nodeEnv === "test") && flag === "1";
+        expect(enabled).toBe(allowed);
+        if (flag === "1" && !allowed) {
+          expect(() => assertDevOperatorConfigSafe(env)).toThrow(
+            /allowed only when NODE_ENV is development or test/,
+          );
+        } else {
+          expect(() => assertDevOperatorConfigSafe(env)).not.toThrow();
+        }
+      }
+    }
   });
 
   it("refuses createApp in production with bypass flag", () => {
@@ -136,7 +164,7 @@ describe("dev operator mode gates", () => {
           WORKOS_DEV_OPERATOR_PERSON_ID: "per:x",
         },
       }),
-    ).toThrow(/forbidden when NODE_ENV=production/);
+    ).toThrow(/allowed only when NODE_ENV is development or test/);
   });
 });
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetResourceCache } from "../data/resourceCache";
@@ -1938,5 +1938,86 @@ describe("saved variant local recovery", () => {
       ),
     ).toBe(false);
     expect(screen.getByLabelText("Textul literelor")).toHaveValue("LOCAL");
+  });
+});
+
+describe("closed saved variant", () => {
+  afterEach(() => {
+    resetResourceCache();
+  });
+
+  function installClosedVariant(overrides: Record<string, unknown>) {
+    seedOwnedDrafts({ "root.inscription": "LOCAL" });
+    const variant = {
+      variantId: "var-1",
+      requestId: "req-1",
+      indexLabel: "01",
+      productCode: LETTERS_PRODUCT,
+      productLabel: "Litere",
+      inscription: "SERVER",
+      lifecycle: "ACTIVE",
+      version: 5,
+      state: "ISSUED",
+      stateLabel: "Ofertă emisă",
+      action: "OPEN_QUOTE",
+      actionLabel: "Deschide oferta",
+      needsAction: false,
+      missingCount: 0,
+      quoteSnapshotId: "qts-issued",
+      updatedAt: "2026-11-22T10:00:00Z",
+      updatedByLabel: "Proprietar",
+      ...overrides,
+    };
+    const fetchMock = installFetch({ rate: 3.2, cost: 40 });
+    const fallback = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input: RequestInfo, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/api/requests/req-1/variants/var-1")) {
+        if (init?.method && init.method !== "GET") return jsonResponse({ error: "variant_issued" }, 409);
+        return jsonResponse({ variant, values: { "root.inscription": "SERVER", "face.finish": "none" } });
+      }
+      if (url.endsWith("/api/requests/req-1/variants")) return jsonResponse({ variants: [variant] });
+      if (url.endsWith("/api/requests/req-1/journal")) return jsonResponse({ entries: [], officialEvents: [] });
+      return fallback ? fallback(input, init) : jsonResponse({});
+    });
+    return fetchMock;
+  }
+
+  function variantWrites(fetchMock: ReturnType<typeof installFetch>) {
+    return fetchMock.mock.calls.filter(([url, init]) => {
+      const method = String(init?.method ?? "GET");
+      return method !== "GET" && (String(url).includes("/api/requests/req-1/variants/var-1") || String(url).endsWith("/confirm"));
+    });
+  }
+
+  it("consults an issued variant with server values and sends no write on interaction", async () => {
+    const fetchMock = installClosedVariant({});
+    renderConfigurator({ variantId: "var-1" });
+    const field = await screen.findByLabelText("Textul literelor");
+    await waitFor(() => expect(field).toHaveValue("SERVER"));
+    expect(screen.queryByText("Modificări locale nesalvate")).not.toBeInTheDocument();
+    expect(field).toBeDisabled();
+    fireEvent.change(field, { target: { value: "EDIT" } });
+    await new Promise((resolve) => window.setTimeout(resolve, 900));
+    expect(variantWrites(fetchMock)).toEqual([]);
+    expect(field).toHaveValue("SERVER");
+    expect(screen.getAllByRole("link", { name: "Deschide oferta" })[0]).toHaveAttribute("href", expect.stringContaining("qts-issued"));
+    expect(screen.queryByRole("button", { name: "Verifică configurația" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirmă configurația" })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Ofertă emisă/).length).toBeGreaterThan(0);
+  });
+
+  it("keeps a withdrawn variant consult-only and points back to the request to resume it", async () => {
+    const fetchMock = installClosedVariant({ quoteSnapshotId: null, lifecycle: "WITHDRAWN", state: "WITHDRAWN", stateLabel: "Retrasă", action: "RESUME", actionLabel: "Reia" });
+    renderConfigurator({ variantId: "var-1" });
+    const field = await screen.findByLabelText("Textul literelor");
+    await waitFor(() => expect(field).toHaveValue("SERVER"));
+    expect(field).toBeDisabled();
+    // Header status and the notice both name the server state; neither claims readiness.
+    expect(screen.getAllByText("Variantă retrasă")).toHaveLength(2);
+    expect(screen.queryByText("Pregătit pentru verificare")).not.toBeInTheDocument();
+    fireEvent.change(field, { target: { value: "EDIT" } });
+    await new Promise((resolve) => window.setTimeout(resolve, 900));
+    expect(variantWrites(fetchMock)).toEqual([]);
   });
 });

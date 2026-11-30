@@ -1,8 +1,10 @@
 import { createPortal } from "react-dom";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { JobRecord, WorkHoursTask } from "../../api/jobRecord";
+import type { ExecutionPlanTransport, ExecutionTaskTransport } from "../../api/types";
 import { Button } from "../../components/Button";
 import { InlineAlert } from "../../components/InlineAlert";
+import { lacksEligiblePerson, presentStartCondition } from "../../presentation/startCondition";
 import { exportHours } from "./exportHours";
 import { moment } from "./format";
 import { sessionPresenceLabel, taskEvidence } from "./peopleModel";
@@ -14,11 +16,32 @@ const OPERATION_FILTERS = [
   { status: "IN_PROGRESS", label: "În lucru" },
   { status: "COMPLETED", label: "Finalizate" },
   { status: "PLANNED", label: "Planificate" },
+  { status: "WAITING", label: "Așteaptă alte operații" },
 ] as const;
 type OperationFilter = (typeof OPERATION_FILTERS)[number]["status"];
 
 function resultCountLabel(count: number): string {
   return count === 1 ? "1 rezultat" : `${count} rezultate`;
+}
+
+function waitingForOthers(planTask: ExecutionTaskTransport | undefined): boolean {
+  return Boolean(planTask && planTask.status !== "COMPLETED" && planTask.waitingFor.length > 0);
+}
+
+function notStarted(task: WorkHoursTask): boolean {
+  return task.status === "PLANNED" && !task.startedAt && task.people.length === 0;
+}
+
+function planSummary(plan: ExecutionPlanTransport): string | null {
+  const progress = plan.progress;
+  if (!progress) return null;
+  const noPerson = plan.tasks.filter(lacksEligiblePerson).length;
+  const parts = [
+    progress.waitingDependencies > 0 ? `${progress.waitingDependencies} așteaptă operații anterioare` : null,
+    progress.noProvider > 0 ? `${progress.noProvider} fără utilaj sau zonă eligibilă` : null,
+    noPerson > 0 ? `${noPerson} fără persoană cu competența necesară` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 function quantityText(task: WorkHoursTask): string {
@@ -159,6 +182,7 @@ type OperationTab = (typeof OPERATION_TABS)[number]["id"];
 
 export function JobRecordOperations({
   record,
+  plan = null,
   selectedTaskId,
   selectedLabel,
   invalidTask,
@@ -171,6 +195,7 @@ export function JobRecordOperations({
   viewerExpanded = false,
 }: {
   record: JobRecord | null;
+  plan?: ExecutionPlanTransport | null;
   selectedTaskId: string | null;
   selectedLabel: string | null;
   invalidTask: boolean;
@@ -188,8 +213,16 @@ export function JobRecordOperations({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<OperationFilter>('ALL');
   const selected = hours?.tasks.find((task) => task.taskId === selectedTaskId) ?? null;
+  const planTasks = new Map((plan?.tasks ?? []).map((task) => [task.taskId, task]));
+  const filters = OPERATION_FILTERS.filter(({ status }) => status !== 'WAITING' || plan !== null);
+  const summary = plan ? planSummary(plan) : null;
+  function filterAllows(task: WorkHoursTask, status: OperationFilter): boolean {
+    if (status === 'ALL') return true;
+    if (status === 'WAITING') return waitingForOthers(planTasks.get(task.taskId));
+    return task.status === status;
+  }
   function matches(task: WorkHoursTask, text: string, status: OperationFilter) {
-    return (status === 'ALL' || task.status === status) &&
+    return filterAllows(task, status) &&
       [task.seqLabel, task.processLabel, task.scopeLabel, task.providerLabel, ...task.people.map(person => person.label)]
         .join(' ').toLocaleLowerCase('ro').includes(text.trim().toLocaleLowerCase('ro'));
   }
@@ -291,9 +324,10 @@ export function JobRecordOperations({
       {hours && !selected ? <div className="job-record__operation-toolbar">
         <label className="job-record__search">Caută operație, componentă sau persoană<input type="search" value={query} onChange={event => changeFilter(event.target.value, filter)}/></label>
         <div className="job-plan__filters" role="group" aria-label="Filtrează operațiile">
-          {OPERATION_FILTERS.map(({ status, label }) => <button key={status} type="button" aria-pressed={filter === status} onClick={() => changeFilter(query, status)}>{label} · {hours.tasks.filter(task => status === 'ALL' || task.status === status).length}</button>)}
+          {filters.map(({ status, label }) => <button key={status} type="button" aria-pressed={filter === status} onClick={() => changeFilter(query, status)}>{label} · {hours.tasks.filter(task => filterAllows(task, status)).length}</button>)}
         </div>
         <p className="job-record__result-count" role="status">{resultCountLabel(visibleTasks.length)}</p>
+        {summary ? <p className="job-record__plan-summary">{summary}. Ordinea operațiilor urmează dependențele planului, nu o programare.</p> : null}
       </div> : null}
       {hours && !selected ? (
         <table className="job-record__table job-record__operations-table">
@@ -302,9 +336,12 @@ export function JobRecordOperations({
           <tbody>
             {visibleTasks.map((task) => {
               const expanded = task.taskId === selectedTaskId;
+              const planTask = planTasks.get(task.taskId);
+              const condition = task.status === "PLANNED" && planTask ? presentStartCondition(planTask, "job") : null;
+              const idle = notStarted(task);
               return (
                 <Fragment key={task.taskId}>
-                  <tr data-selected={expanded}>
+                  <tr data-selected={expanded} data-not-started={idle || undefined}>
                     <td data-label="Operație">
                       <button
                         type="button"
@@ -321,7 +358,13 @@ export function JobRecordOperations({
                     <td data-label="Stare">
                       <span className="job-record__status" data-status={task.status}>{task.statusLabel}</span>
                       {task.status === "IN_PROGRESS" ? <p className="job-record__session" data-live={taskEvidence(task).activeSessions > 0 ? "true" : "false"}>{sessionPresenceLabel(task)}</p> : null}
+                      {condition ? <p className="job-record__start-condition" data-attention={condition.attention || undefined}>{condition.text}</p> : null}
                     </td>
+                    {idle ? <>
+                      <td data-label="Participanți" data-idle>—</td>
+                      <td data-label="Ore" data-idle>Neîncepută</td>
+                      <td data-label="Început / final" data-idle>—</td>
+                    </> : <>
                     <td data-label="Participanți">{task.people.length ? task.people.map((person) => <p key={person.personId}>{person.label} · {person.timeLabel}{person.active ? " · activ" : ""}</p>) : "Fără sesiuni înregistrate"}</td>
                     <td data-label="Ore">
                       <p className="job-record__hours"><span>Oameni</span><strong>{task.timeLabel}</strong></p>
@@ -333,6 +376,7 @@ export function JobRecordOperations({
                       <span className="job-record__date">Început: {moment(task.startedAt)}</span>
                       <span className="job-record__date">Final: {moment(task.completedAt)}</span>
                     </td>
+                    </>}
                   </tr>
                   <tr hidden={!expanded} className="job-record__detail-row">
                     <td colSpan={5}><div data-detail-slot={expanded ? "open" : "closed"} /></td>

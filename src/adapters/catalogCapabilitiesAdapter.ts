@@ -18,6 +18,7 @@ export type CatalogEnablementTone = "offered" | "not-offered" | "unknown";
 export type CatalogPropertyGroup = "platform" | "setting" | "formula" | "request" | "unsupported";
 
 export type CatalogPropertyOptionView = {
+  value: string;
   label: string;
   note: string | null;
 };
@@ -750,7 +751,7 @@ function toView(element: ParsedElement, product: ParsedProduct, products: readon
     label: element.label,
     value: element.value,
     notes,
-    options: element.options.map((option) => ({ label: option.label, note: option.note })),
+    options: element.options.map((option) => ({ value: option.value, label: option.label, note: option.note })),
     ref: element.ref,
     origin: element.origin,
     setting: element.setting,

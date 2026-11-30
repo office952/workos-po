@@ -18,6 +18,9 @@ describe("job operation presentation", () => {
     expect(presentJobStartBlockReason("executor_unavailable")).toBe("Executantul alocat nu mai este disponibil.");
     expect(presentJobStartBlockReason("unavailable_person")).toBe("Executantul alocat este temporar indisponibil.");
     expect(presentJobStartBlockReason("ineligible_executor")).toBe("Executantul alocat nu este eligibil pentru operație.");
+    expect(presentJobStartBlockReason("active_work_elsewhere")).toBe(
+      "Ieși din operația la care lucrezi înainte să intri în alta.",
+    );
     expect(presentJobStartBlockReason("future_reason")).toBe("Pornirea necesită verificare.");
   });
 

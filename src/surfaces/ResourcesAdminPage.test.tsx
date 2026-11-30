@@ -213,14 +213,14 @@ describe("ResourcesAdminPage", () => {
     ).toBe(false);
   });
 
-  it("shows missing cost as Cost lipsa, never as zero", async () => {
+  it("shows missing cost as Cost lipsă, never as zero", async () => {
     stubAdmin();
     const user = userEvent.setup();
     render(<ResourcesAdminPage />);
     await screen.findByRole("button", { name: /ACM 3 mm fără cost/ });
     await user.click(screen.getByRole("button", { name: /ACM 3 mm fără cost/ }));
 
-    expect(screen.getAllByText("Cost lipsa").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Cost lipsă").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Cost achiziție (EUR/m²)")).toHaveValue("");
     expect(screen.queryByDisplayValue("0")).not.toBeInTheDocument();
   });

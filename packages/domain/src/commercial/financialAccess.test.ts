@@ -6,16 +6,94 @@ import {
   scopeExecutionPlanView,
   scopeOrderSnapshot,
   scopeQuoteSnapshot,
+  scopeRequestDetailProjection,
   scopeSiteInstallationOperatorView,
 } from "./financialAccess.js";
+import type { RequestDetailProjection } from "../requests/overview.js";
 import { projectCommercialPrice } from "./price.js";
 import type { OrderSnapshot } from "./orderSnapshot.js";
 import type { QuoteSnapshot } from "./quoteSnapshot.js";
+
+const TECHNICAL_DISCLOSURE_KEY = /(Id|Hash|At|ByLabel|ByRole|Code)$/;
+const NON_MONEY_COUNTERS = new Set(["version", "index", "missingCount"]);
+
+function isDigit(character: string | undefined): boolean {
+  return character !== undefined && character >= "0" && character <= "9";
+}
+
+/** Standalone amount, including 300.00 and 300,00. Digits inside an identifier do not match. */
+function mentionsProtectedAmount(text: string, amount: number): boolean {
+  if (!Number.isFinite(amount)) return false;
+  const raw = String(amount);
+  if (text.includes(`${raw},00`) || text.includes(`${raw}.00`)) return true;
+  let from = 0;
+  while (from <= text.length - raw.length) {
+    const at = text.indexOf(raw, from);
+    if (at < 0) return false;
+    if (!isDigit(text[at - 1]) && !isDigit(text[at + raw.length])) return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+/** Same rule as the API confidentiality tests: money fields and messages, not identifiers. */
+function expectInternalAmountConcealed(value: unknown, amount: number, path = "$"): void {
+  const leaks: string[] = [];
+  const walk = (node: unknown, here: string) => {
+    if (node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((item, index) => walk(item, `${here}[${index}]`));
+      return;
+    }
+    for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
+      const next = `${here}.${key}`;
+      if (TECHNICAL_DISCLOSURE_KEY.test(key) || child === null || child === undefined) continue;
+      if (key === "ownerInternalCost" || key === "internalCost" || key === "eic") {
+        leaks.push(`${next} is visible`);
+        continue;
+      }
+      if (typeof child === "number" && !NON_MONEY_COUNTERS.has(key) && child === amount) {
+        leaks.push(`${next}=${child}`);
+        continue;
+      }
+      if (typeof child === "string" && mentionsProtectedAmount(child, amount)) {
+        leaks.push(`${next} mentions ${amount}`);
+        continue;
+      }
+      walk(child, next);
+    }
+  };
+  walk(value, path);
+  if (leaks.length > 0) {
+    throw new Error(`protected amount ${amount} disclosed: ${leaks.join("; ")}`);
+  }
+}
 
 const price = projectCommercialPrice({
   total: 382.5,
   currency: "EUR",
   completeness: "COMPLETE",
+});
+
+describe("internal cost confidentiality assertions", () => {
+  it("accepts an identifier that contains the protected digits", () => {
+    expect(() =>
+      expectInternalAmountConcealed(
+        { scopeId: "install-300", commercialGrossPrice: 242, ownerInternalCost: undefined },
+        300,
+      ),
+    ).not.toThrow();
+  });
+
+  it("detects an internal cost total", () => {
+    expect(() =>
+      expectInternalAmountConcealed({ ownerInternalCost: { total: 300, rate: 25 } }, 300),
+    ).toThrow(/ownerInternalCost is visible/);
+  });
+
+  it("detects the amount stated in a message", () => {
+    expect(() => expectInternalAmountConcealed({ note: "Cost intern 300 EUR" }, 300)).toThrow(/note mentions 300/);
+  });
 });
 
 describe("financial access", () => {
@@ -65,6 +143,61 @@ describe("financial access", () => {
 
   it("returns no commercial payload for workshop", () => {
     expect(scopeCommercialPrice(price, "workshop")).toBeUndefined();
+  });
+
+  it("strips issued prices and commercial reasons from a workshop request detail", () => {
+    const detail = {
+      commercial: {
+        state: "OPEN",
+        stateLabel: "Deschisă",
+        revision: 1,
+        closedAt: null,
+        closedBy: null,
+        closeReason: "prag intern 20",
+        reopenedAt: null,
+        reopenedBy: null,
+        reopenReason: null,
+        offers: [],
+        availableActions: [],
+        blockingReasons: [],
+        outstandingAcceptedWithoutOrder: [],
+        unresolvedQuoteSnapshotIds: [],
+        canClose: false,
+        canReopen: false,
+        canSaveDecisions: false,
+        canCreateQuote: false,
+        timeline: [
+          {
+            eventId: "evt:1",
+            eventKind: "OFFER_DISPOSITION",
+            eventKindLabel: "Decizie pe ofertă",
+            quoteSnapshotId: "q1",
+            disposition: "DECLINED_BY_CUSTOMER",
+            dispositionLabel: "Refuzată",
+            reason: "sub pragul de 20%",
+            occurredAt: "2026-11-01T00:00:00.000Z",
+            actor: { displayName: "Owner", role: "OWNER", roleLabel: "Proprietar", accountId: "acc:1" },
+            operationId: "op:1",
+            correlationId: "cor:1",
+          },
+        ],
+      },
+      installationScope: null,
+      linkedOffers: [{ quoteSnapshotId: "q1", grossDisplay: "726,00", currency: "EUR" }],
+    } as unknown as RequestDetailProjection;
+
+    const workshop = scopeRequestDetailProjection(detail, "workshop");
+    expect(workshop.linkedOffers[0]).not.toHaveProperty("grossDisplay");
+    expect(JSON.stringify(workshop)).not.toMatch(/726,00|prag/);
+    expect(workshop.commercial?.state).toBe("OPEN");
+
+    const owner = scopeRequestDetailProjection(detail, "owner");
+    expect(owner.linkedOffers[0]?.grossDisplay).toBe("726,00");
+    expect(owner.commercial?.timeline[0]?.reason).toBe("sub pragul de 20%");
+
+    const commercial = scopeRequestDetailProjection(detail, "commercial");
+    expect(commercial.linkedOffers[0]?.grossDisplay).toBe("726,00");
+    expect(commercial.commercial?.timeline[0]?.reason).toBe("sub pragul de 20%");
   });
 
   it("scopes an incomplete stored quote without throwing", () => {
@@ -308,9 +441,9 @@ describe("financial access", () => {
     expect(workshop.ownerInternalCost).toBeUndefined();
     expect(commercial.commercialGrossPrice).toBe(242);
     expect(workshop.commercialGrossPrice).toBe(242);
-    expect(JSON.stringify(commercial)).not.toContain("300");
+    expectInternalAmountConcealed(commercial, 300);
     expect(JSON.stringify(commercial)).not.toContain("\"rate\":25");
-    expect(JSON.stringify(workshop)).not.toContain("300");
+    expectInternalAmountConcealed(workshop, 300);
     expect(collectFinancialKeys(commercial).has("rate")).toBe(false);
     expect(collectFinancialKeys(workshop).has("rate")).toBe(false);
   });

@@ -5,6 +5,9 @@
  * owner of every configuration stay as they were; only the grouping and the labels shown to the
  * operator live here. The hub, the domain selector, the tabs and the phone sheet all read this list,
  * so there is no second menu to keep in sync.
+ *
+ * Wave 3: who sets the price, which optional modules run and who signs in are company rules, not
+ * calculation or execution; they share „Cum funcționează firma”.
  */
 export type AdministrationRailId =
   | "catalog"
@@ -22,7 +25,7 @@ export type AdministrationRailId =
   | "workcenters"
   | "external-production";
 
-export type AdministrationDomainId = "company" | "offer" | "calculation" | "workshop" | "execution" | "access";
+export type AdministrationDomainId = "company" | "offer" | "calculation" | "workshop" | "operation";
 
 export type AdministrationNavItem = {
   id: AdministrationRailId;
@@ -31,6 +34,15 @@ export type AdministrationNavItem = {
   purpose: string;
   /** Catalog is a separate workspace: shown with an outward mark, never as an admin tab. */
   external: boolean;
+  /**
+   * The server capability that saves on this destination (`apps/api/src/cloud/routePolicy.ts`).
+   * Only labels what the actor may do here; every write is authorized again by the API.
+   */
+  writeCapability: string | null;
+  /** The destination's read itself needs the write capability (owner-only policies). */
+  readNeedsWrite: boolean;
+  /** The server read needs a narrower capability than the route itself. */
+  dataReadCapability: string | null;
   selected: boolean;
   current: boolean;
   group: string;
@@ -54,6 +66,9 @@ type DomainDefinition = {
     href: string;
     purpose: string;
     external?: boolean;
+    writeCapability: string | null;
+    readNeedsWrite?: boolean;
+    dataReadCapability?: string;
   }[];
 };
 
@@ -68,6 +83,8 @@ const ADMINISTRATION_DOMAINS: readonly DomainDefinition[] = [
         label: "Date firmă",
         href: "/admin/company",
         purpose: "Denumire, CIF, registru, adresă și date bancare pentru oferte.",
+        writeCapability: "org.settings.manage",
+        dataReadCapability: "prices.client.read",
       },
     ],
   },
@@ -81,12 +98,14 @@ const ADMINISTRATION_DOMAINS: readonly DomainDefinition[] = [
         label: "Produse oferite",
         href: "/admin/products",
         purpose: "Alege produsele care apar pentru lucrări noi.",
+        writeCapability: "org.settings.manage",
       },
       {
         id: "services",
         label: "Servicii operaționale",
         href: "/admin/services",
         purpose: "Alege cum este oferit montajul la locație.",
+        writeCapability: "resources.manage",
       },
       {
         id: "catalog",
@@ -94,43 +113,43 @@ const ADMINISTRATION_DOMAINS: readonly DomainDefinition[] = [
         href: "/catalog",
         purpose: "Construcția, componentele și regulile produselor. Spațiu de lucru separat.",
         external: true,
+        writeCapability: null,
       },
     ],
   },
   {
     id: "calculation",
     label: "Cum calculezi",
-    description: "Valorile de pornire pentru oferte și costurile interne.",
+    description: "Valorile de pornire pentru oferte, costurile interne și calculul tehnic.",
     items: [
       {
         id: "commercial",
         label: "Valori comerciale",
         href: "/admin/commercial",
-        purpose: "Valorile de pornire pentru ofertele noi.",
-      },
-      {
-        id: "offering",
-        label: "Reguli de ofertare",
-        href: "/admin/offering",
-        purpose: "Cine stabilește prețul și când este nevoie de aprobarea ta.",
+        purpose: "Adaosul, discountul și TVA-ul cu care pornesc ofertele noi.",
+        writeCapability: "org.settings.manage",
+        readNeedsWrite: true,
       },
       {
         id: "resources",
         label: "Costuri de producție",
         href: "/admin/resources",
         purpose: "Costul materialelor, manopera și tarifele operațiilor.",
+        writeCapability: "costs.internal.manage",
       },
       {
         id: "technical",
         label: "Setări tehnice",
         href: "/admin/technical",
-        purpose: "Valori tehnice pentru lucrări noi.",
+        purpose: "Valorile tehnice folosite de formule la lucrările noi.",
+        writeCapability: "org.settings.manage",
       },
       {
         id: "formulas",
         label: "Formule de calcul",
         href: "/admin/formulas",
-        purpose: "Formule tehnice pentru lucrări noi.",
+        purpose: "Cum se calculează cantitățile tehnice și din ce depind.",
+        writeCapability: "org.settings.manage",
       },
     ],
   },
@@ -143,45 +162,51 @@ const ADMINISTRATION_DOMAINS: readonly DomainDefinition[] = [
         id: "people",
         label: "Oameni",
         href: "/admin/people",
-        purpose: "Persoanele care pot lucra în producție.",
+        purpose: "Persoanele care pot lucra în producție. Nu toate au cont în aplicație.",
+        writeCapability: "resources.manage",
       },
       {
         id: "workcenters",
         label: "Zone și utilaje",
         href: "/admin/workcenters",
-        purpose: "Zonele de lucru și utilajele atelierului.",
+        purpose: "Zonele de lucru, utilajele și ce operații pot găzdui.",
+        writeCapability: "resources.manage",
       },
     ],
   },
   {
-    id: "execution",
-    label: "Execuția",
-    description: "Ce se confirmă la pornire și ce se predă în afară.",
+    id: "operation",
+    label: "Cum funcționează firma",
+    description: "Cine decide prețul, ce module opționale folosești și cine intră în aplicație.",
     items: [
+      {
+        id: "offering",
+        label: "Reguli de ofertare",
+        href: "/admin/offering",
+        purpose: "Cine stabilește prețul și când este nevoie de aprobarea ta.",
+        writeCapability: "org.settings.manage",
+        readNeedsWrite: true,
+      },
       {
         id: "materials",
         label: "Materiale execuție",
         href: "/admin/material-readiness",
-        purpose: "Confirmarea materialelor la pornirea sarcinilor.",
+        purpose: "Dacă pornirea unei sarcini cere materialele confirmate.",
+        writeCapability: "org.settings.manage",
       },
       {
         id: "external-production",
         label: "Execuție externă",
         href: "/admin/external-production",
-        purpose: "Predarea sarcinilor către furnizori din afara atelierului.",
+        purpose: "Dacă o sarcină poate fi predată unui furnizor din afara atelierului.",
+        writeCapability: "org.settings.manage",
       },
-    ],
-  },
-  {
-    id: "access",
-    label: "Accesul",
-    description: "Cine se poate autentifica în organizație.",
-    items: [
       {
         id: "access",
         label: "Acces organizație",
         href: "/admin/access",
-        purpose: "Utilizatorii care se pot autentifica în organizație.",
+        purpose: "Conturile care se pot autentifica și rolul fiecăruia.",
+        writeCapability: "org.access.manage",
       },
     ],
   },
@@ -199,6 +224,9 @@ export function administrationDomains(current: AdministrationRailId | null = nul
       href: item.href,
       purpose: item.purpose,
       external: item.external === true,
+      writeCapability: item.writeCapability,
+      readNeedsWrite: item.readNeedsWrite === true,
+      dataReadCapability: item.dataReadCapability ?? null,
       selected: item.id === current,
       current: item.id === current,
       group: domain.label,

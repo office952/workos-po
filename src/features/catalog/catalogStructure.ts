@@ -1,5 +1,13 @@
 import type { CatalogComponentView, CatalogWorkspaceProduct } from "../../adapters/catalogCapabilitiesAdapter";
 import type { ProductSystemType } from "../../adapters/productSystemAdapter";
+import { BACK_PROFILE_REF, backProfileViews, type BackProfileView } from "../../presentation/constructivePlate";
+
+/** BACK machinings the definition offers as a request field, for the drawing views only. */
+export function catalogBackViews(product: CatalogWorkspaceProduct): BackProfileView[] {
+  const property = [...product.components.flatMap((component) => component.properties), ...product.workFacts]
+    .find((item) => item.group === "request" && item.ref === BACK_PROFILE_REF);
+  return property ? backProfileViews(property.options) : [];
+}
 
 /** Presentation counts only. Every number is a count of entries the server already sent. */
 export type CatalogComponentCounts = {

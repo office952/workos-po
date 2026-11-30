@@ -122,6 +122,7 @@ export function presentExecutionTask(value: unknown): ExecutionTaskTransport | n
     waitingFor: asStringList(row.waitingFor),
     dependsOnLabels: asStringList(row.dependsOnLabels),
     eligibleProviders: presentEligibleProviders(row.eligibleProviders),
+    eligibleExecutors: presentEligibleExecutors(row.eligibleExecutors),
     startBlockReason: asString(row.startBlockReason),
     operatorRelation: asString(row.operatorRelation),
     startedByLabel: asString(row.startedByLabel),
@@ -334,6 +335,16 @@ function presentActualConsumption(value: unknown): ActualConsumptionTransport[] 
         note: typeof row.note === "string" && row.note.trim() !== "" ? row.note : null,
       },
     ];
+  });
+}
+
+function presentEligibleExecutors(value: unknown): { id: string; label: string }[] | null {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  return value.flatMap((person) => {
+    const item = asRecord(person);
+    return item && typeof item.id === "string" && typeof item.label === "string" ? [{ id: item.id, label: item.label }] : [];
   });
 }
 

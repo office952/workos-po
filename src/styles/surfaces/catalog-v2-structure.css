@@ -22,7 +22,8 @@
 .catv2-rail__item[aria-current="page"] { border-left-color: var(--cat-accent); background: var(--cat-selected); }
 .catv2-rail__mark { width: 9px; height: 9px; flex: none; margin-top: 6px; background: var(--cat-ink-2); }
 .catv2-rail__item[aria-current="page"] .catv2-rail__mark { background: var(--cat-accent); }
-.catv2-rail__index { flex: none; width: 15px; margin-top: 2px; color: var(--cat-ink-2); font: 500 12px/1.5 var(--font-mono); }
+.catv2-rail__index { display: inline-grid; flex: none; place-items: center; width: 24px; height: 20px; margin-top: 1px; border: 1px solid var(--cat-ink-2); border-radius: 10px; color: var(--cat-ink-2); font: 600 11px/1 var(--font-sans); }
+.catv2-rail__item[aria-current="page"] .catv2-rail__index { border-color: var(--cat-accent); background: var(--cat-accent); color: var(--surface-1, #fff); }
 .catv2-rail__copy { display: grid; gap: 2px; min-width: 0; }
 .catv2-rail__copy strong { font-size: 14px; font-weight: 500; }
 .catv2-rail__item[aria-current="page"] strong { font-weight: 600; }

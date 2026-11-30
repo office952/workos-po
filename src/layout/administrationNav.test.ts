@@ -15,14 +15,13 @@ describe("administration route inventory", () => {
   const internal = items.filter((item) => !item.external);
   const external = items.filter((item) => item.external);
 
-  it("has six domains, thirteen admin destinations and one Catalog link", () => {
+  it("has five domains, thirteen admin destinations and one Catalog link", () => {
     expect(administrationDomains().map((domain) => domain.label)).toEqual([
       "Firma",
       "Ce oferi",
       "Cum calculezi",
       "Echipa și atelierul",
-      "Execuția",
-      "Accesul",
+      "Cum funcționează firma",
     ]);
     expect(internal).toHaveLength(13);
     expect(external.map((item) => item.href)).toEqual(["/catalog"]);
@@ -35,6 +34,15 @@ describe("administration route inventory", () => {
       expect(parseAppRoute(item.href).name).toMatch(/^admin-/);
     }
     expect(parseAppRoute("/catalog").name).not.toMatch(/^admin/);
+  });
+
+  it("names the server capability that saves on every admin destination", () => {
+    for (const item of internal) {
+      expect(item.writeCapability, item.id).toMatch(/^(org\.settings|org\.access|resources|costs\.internal)\.manage$/);
+    }
+    expect(external.every((item) => item.writeCapability === null)).toBe(true);
+    // Their reads are owner-only on the server (routePolicy: GET … org.settings.manage).
+    expect(internal.filter((item) => item.readNeedsWrite).map((item) => item.id).sort()).toEqual(["commercial", "offering"]);
   });
 
   it("keeps the three detail routes inside People and Zone și utilaje", () => {

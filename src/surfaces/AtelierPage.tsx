@@ -330,6 +330,9 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
             {laneGroups.map((group) => (
               <section key={group.lane} className="atelier-lane" data-lane={group.lane} aria-labelledby={`atelier-lane-${group.lane}`}>
               <h2 className="atelier-lane__title" id={`atelier-lane-${group.lane}`}>{group.label}{" "}<span>{group.tasks.length}</span></h2>
+              {group.lane === "available_needs_provider" && inProgressCount > 0 ? (
+                <p className="atelier-lane__note">Ai o operație în lucru. Până ieși din ea, și operațiile cu un singur utilaj eligibil apar aici; acel utilaj se asociază automat când pornești operația.</p>
+              ) : null}
               <Worklist
                 variant="operational"
                 label={group.label}

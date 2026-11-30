@@ -202,6 +202,29 @@ describe("JobsWorkload", () => {
     expect(screen.queryByRole("button", { name: "45 min" })).not.toBeInTheDocument();
   });
 
+  it("says from the job's plan whether planned work waits for other operations, without claiming a schedule", async () => {
+    const plan = {
+      executionPlan: {
+        plan: { planId: "exp:1" },
+        tasks: [
+          { taskId: "task:known", status: "PLANNED", assignmentLabel: "CNC Router", waitingFor: [] },
+          { taskId: "task:unknown", status: "PLANNED", assignmentLabel: "CNC Router", waitingFor: ["Debitare CNC"] },
+          { taskId: "task:open", status: "PLANNED", assignmentLabel: "Nealocat", waitingFor: [], providerBindingState: "NONE" },
+        ],
+      },
+    };
+    const fetchMock = vi.fn((...args: [string, RequestInit?]) => jsonResponse(args[0].startsWith("/api/execution-plans/") ? plan : workloadPayload()));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<JobsWorkload />);
+    expect(await screen.findAllByText("Nu așteaptă alte operații")).toHaveLength(2);
+    const waiting = screen.getByText("Așteaptă: Debitare CNC");
+    expect(waiting).toHaveAttribute("data-waiting");
+    expect(screen.queryByText("Nicio resursă eligibilă configurată.")).not.toBeInTheDocument();
+    expect(screen.getByText(/nu urmărește încă disponibilitatea utilajelor/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/execution-plans/"))).toHaveLength(1);
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
   it("shows manual-only work without asking for a machine", async () => {
     const task = workloadPayload().workload.unassigned[0]!;
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(workloadPayload({ providers: [], unassigned: [], manual: [{ ...task, requiresProvider: false, providerBindingLabel: "Fără utilaj sau zonă obligatorie." }] }))));

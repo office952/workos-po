@@ -376,7 +376,7 @@ export function PeopleAdminPage({ personId = null }: PeopleAdminPageProps) {
             title={`Modificări nesalvate · ${selected.displayName}`}
             detail={[
               profile.displayName !== selected.displayName ? `Nume: ${selected.displayName} → ${profile.displayName}` : null,
-              profile.roleLabel !== (selected.roleLabel ?? "") ? `Rol: ${selected.roleLabel ?? "—"} → ${profile.roleLabel || "—"}` : null,
+              profile.roleLabel !== (selected.roleLabel ?? "") ? `Rol în atelier: ${selected.roleLabel ?? "—"} → ${profile.roleLabel || "—"}` : null,
               profile.availability !== selected.availability
                 ? `Disponibilitate: ${selected.availabilityLabel} → ${profile.availability === "AVAILABLE" ? "Disponibil" : "Indisponibil temporar"}`
                 : null,
@@ -423,7 +423,7 @@ export function PeopleAdminPage({ personId = null }: PeopleAdminPageProps) {
                 <AdminRegistryRow
                   key={person.personId}
                   title={person.displayName}
-                  detail={`${person.roleLabel ?? "Fără rol"} · ${skillSummary(person)}`}
+                  detail={`${person.roleLabel ?? "Fără rol în atelier"} · ${skillSummary(person)}`}
                   status={person.status === "RETIRED" ? person.statusLabel : person.availabilityLabel}
                   muted={person.status === "RETIRED"}
                   selected={person.personId === selectedId}
@@ -458,9 +458,9 @@ export function PeopleAdminPage({ personId = null }: PeopleAdminPageProps) {
                       />
                       <TextField
                         id="people-role"
-                        label="Rol"
+                        label="Rol în atelier"
                         value={profile.roleLabel}
-                        hint="Opțional. Nu este un cont de autentificare."
+                        hint="Opțional. Eticheta afișată în atelier; nu dă acces în aplicație."
                         disabled={!fieldsEnabled}
                         onChange={(value) => setProfile({ ...profile, roleLabel: value })}
                       />
@@ -622,9 +622,9 @@ export function PeopleAdminPage({ personId = null }: PeopleAdminPageProps) {
             <TextField id="people-create-name" label="Nume" value={createName} disabled={pending} onChange={setCreateName} />
             <TextField
               id="people-create-role"
-              label="Rol"
+              label="Rol în atelier"
               value={createRole}
-              hint="Opțional. Nu este un cont de autentificare."
+              hint="Opțional. Eticheta afișată în atelier; nu dă acces în aplicație."
               disabled={pending}
               onChange={setCreateRole}
             />

@@ -733,16 +733,17 @@ a.hit {
   color: var(--color-text-secondary);
 }
 
+/* Badge text is small: the semantic hue is mixed toward the primary text so it stays at 4.5:1 in both themes. */
 .status--incomplete,
 .status--warning {
   background: var(--color-warning-soft);
-  color: var(--color-warning);
+  color: color-mix(in srgb, var(--color-warning) 68%, var(--color-text-primary));
 }
 
 .status--ready,
 .status--success {
   background: var(--color-success-soft);
-  color: var(--color-success);
+  color: color-mix(in srgb, var(--color-success) 78%, var(--color-text-primary));
 }
 
 .status--blocked,
@@ -755,7 +756,7 @@ a.hit {
 .status--info,
 .status--pending {
   background: var(--color-info-soft);
-  color: var(--color-info);
+  color: color-mix(in srgb, var(--color-info) 78%, var(--color-text-primary));
 }
 
 .info-row {
@@ -2238,8 +2239,8 @@ button.context-rail__item:focus-visible {
   height: 0.8rem;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #2066cf;
-  box-shadow: 0 0 0 1px rgb(67 137 236 / 58%);
+  background: var(--petrol, var(--color-accent));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--petrol, var(--color-accent)) 55%, transparent);
   transition: top var(--motion-edit) var(--ease-work);
 }
 

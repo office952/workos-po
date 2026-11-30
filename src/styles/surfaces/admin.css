@@ -365,8 +365,8 @@
   gap: 8px;
   margin: 12px 0 0;
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: var(--text-meta);
 }
 
 .adm-head__aside {
@@ -485,8 +485,8 @@
 .adm-note {
   margin: 12px 0 0;
   color: var(--adm-brass-text);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-family: var(--font-sans);
+  font-size: var(--text-meta);
   line-height: 1.5;
 }
 
@@ -771,8 +771,8 @@
 .adm-row__detail {
   overflow: hidden;
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: var(--text-meta);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -846,8 +846,8 @@
 .adm-detail-head__meta {
   margin: 4px 0 0;
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: var(--text-meta);
 }
 
 .adm-form-grid {
@@ -1604,8 +1604,8 @@
 
 .adm-field__provenance {
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: var(--text-meta);
 }
 
 .adm-detail-head__status {

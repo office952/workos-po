@@ -13,40 +13,55 @@ import {
   type WorkbenchNavigationState,
   type WorkbenchSection,
 } from "../configuration/workbenchModel";
-import { ConfigurationVerificationPanel } from "./ConfigurationVerificationPanel";
+import { ConfigurationVerificationPanel, verificationCountLabel } from "./ConfigurationVerificationPanel";
 import { InfoRow } from "./InfoRow";
 import { SelectField } from "./SelectField";
 import { StatusBadge } from "./StatusBadge";
 import { TextField } from "./TextField";
 import { ConfigurationTechnicalDetails, type TechnicalDetailsState } from "./ConfigurationTechnicalDetails";
+import { ConstructivePlate } from "./ConstructivePlate";
+import { BACK_PROFILE_REF, backProfileOf } from "../presentation/constructivePlate";
 
 export type ConfigurationSectionsHandle = { focusField: (fieldId: string) => void };
 
 const COMPACT_WORKBENCH_QUERY = "(max-width: 1023px)";
+const PHONE_WORKBENCH_QUERY = "(max-width: 767px)";
 
-function resolveCompactWorkbenchOrder(): boolean {
+function matches(query: string): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
   }
-  return window.matchMedia(COMPACT_WORKBENCH_QUERY).matches;
+  return window.matchMedia(query).matches;
 }
 
 /** Tablet and phone replace the part list with a selector and fold the missing list. */
-function useCompactWorkbenchOrder(): boolean {
-  const [compact, setCompact] = useState(resolveCompactWorkbenchOrder);
+function useWorkbenchQuery(queryText: string): boolean {
+  const [active, setActive] = useState(() => matches(queryText));
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") {
       return;
     }
-    const query = window.matchMedia(COMPACT_WORKBENCH_QUERY);
-    const sync = () => setCompact(query.matches);
+    const query = window.matchMedia(queryText);
+    const sync = () => setActive(query.matches);
     sync();
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
-  }, []);
+  }, [queryText]);
 
-  return compact;
+  return active;
+}
+
+/** Chosen option labels of a part, in schema order; the drawing shows them beside the callout. */
+function chosenSummary(section: WorkbenchSection, drafts: Record<string, string>): string | null {
+  const chosen = section.fields
+    .filter((field) => field.type === "select")
+    .map((field) => {
+      const value = drafts[field.id]?.trim();
+      return value ? field.options.find((option) => option.value === value)?.label ?? value : null;
+    })
+    .filter((label): label is string => Boolean(label));
+  return chosen.length > 0 ? chosen.join(" · ") : null;
 }
 
 type ConfigurationSectionsProps = {
@@ -59,6 +74,8 @@ type ConfigurationSectionsProps = {
   onNavigationChange?: (navigation: WorkbenchNavigationState) => void;
   footnote?: ReactNode;
   adminReturnHref?: string;
+  /** Fields are shown but cannot change; navigation between sections stays available. */
+  readOnly?: boolean;
 };
 
 function editorSummary(section: WorkbenchSection, missingCount: number): string {
@@ -81,9 +98,14 @@ export function ConfigurationSections({
   onNavigationChange,
   footnote = null,
   adminReturnHref,
+  readOnly = false,
 }: ConfigurationSectionsProps) {
-  const compact = useCompactWorkbenchOrder();
+  const compact = useWorkbenchQuery(COMPACT_WORKBENCH_QUERY);
+  const phone = useWorkbenchQuery(PHONE_WORKBENCH_QUERY);
+  const [phoneView, setPhoneView] = useState<"board" | "props">("props");
   const sections = buildWorkbenchSections(preview);
+  const isComponent = (section: WorkbenchSection) =>
+    preview.selectedComponents.some((component) => component.id === section.componentId);
   const initial = resolveInitialWorkbenchNavigation(sections, initialNavigation ?? undefined);
   const [selected, setSelected] = useState<string | null>(initial.sectionId);
   const active = sections.find((section) => section.id === selected) ?? sections[0];
@@ -126,7 +148,8 @@ export function ConfigurationSections({
   function openField(fieldId: string, scroll = false): void {
     const section = sections.find((item) => item.fields.some((field) => field.id === fieldId));
     if (!section) return;
-    if (!compositionSelected && active?.id === section.id) {
+    setPhoneView("props");
+    if (!compositionSelected && active?.id === section.id && phoneView === "props") {
       focusById(fieldId, scroll);
       return;
     }
@@ -159,8 +182,40 @@ export function ConfigurationSections({
     </div>
   );
 
+  const plateItems = sections.flatMap((section, index) =>
+    isComponent(section) && section.componentId
+      ? [{
+          id: section.componentId,
+          label: section.title,
+          n: index + 1,
+          note: section.facts.map((fact) => fact.value).join(" · ") || null,
+          detail: chosenSummary(section, drafts),
+          missing: workbenchSectionMissing(section, preview.missing).length,
+        }]
+      : [],
+  );
+  const backField = sections.flatMap((section) => section.fields).find((field) => field.id === BACK_PROFILE_REF);
+  const backValue = backField ? drafts[backField.id]?.trim() ?? "" : "";
+  const backProfile = backField ? backProfileOf(backValue) : null;
+  const back = backField
+    ? { profile: backProfile, label: backProfile ? backField.options.find((option) => option.value === backValue)?.label ?? null : null }
+    : undefined;
+  const activeComponentId = !compositionSelected && active && isComponent(active) ? active.componentId ?? null : null;
+  const activeLabel = compositionSelected ? "Compoziție" : active ? `${activeIndex + 1} · ${active.title}` : "";
+  const valuesLabel = technicalState === "current" ? "ultima evaluare a serverului" : technicalState === "pending" ? "se verifică valorile noi" : "evaluare indisponibilă";
+
   return (
-    <div className="configuration-sections" data-layout={compact ? "compact" : "desktop"}>
+    <div className="configuration-sections" data-layout={compact ? "compact" : "desktop"} data-phone-view={phone ? phoneView : undefined}>
+      {phone ? (
+        <div className="configuration-perspective" role="group" aria-label="Vedere">
+          <button type="button" aria-pressed={phoneView === "board"} onClick={() => setPhoneView("board")}>
+            Planșă<small>{activeLabel}</small>
+          </button>
+          <button type="button" aria-pressed={phoneView === "props"} onClick={() => setPhoneView("props")}>
+            Proprietăți<small>{activeLabel}</small>
+          </button>
+        </div>
+      ) : null}
       {compact ? (
         <div className="configuration-section-selector" data-testid="configuration-section-selector">
           <span className="configuration-section-selector__position" aria-hidden="true">
@@ -208,7 +263,7 @@ export function ConfigurationSections({
                     onClick={() => selectSection(section.id)}
                   >
                     <span className="configuration-layer__number" aria-hidden="true">
-                      {workbenchSectionNumber(index)}
+                      {index + 1}
                     </span>
                     <span className="configuration-layer__content">
                       <strong>{section.title}</strong>
@@ -237,7 +292,23 @@ export function ConfigurationSections({
           </button>
         </nav>
       )}
-      <div className="configuration-inspector" ref={editorRef}>
+      <div className="configuration-stage tsec-paper" hidden={phone && phoneView !== "board"}>
+        <ConstructivePlate
+          items={plateItems}
+          back={back}
+          selectedId={activeComponentId}
+          onSelect={(id) => {
+            const section = sections.find((item) => item.componentId === id);
+            if (section) selectSection(section.id);
+          }}
+          cartouche={[
+            ["Scară", "fără scară"],
+            ["Valori", valuesLabel],
+            ["Stare", verificationCountLabel(missingEntries, preview.readiness, technicalState)],
+          ]}
+        />
+      </div>
+      <div className="configuration-inspector" ref={editorRef} hidden={phone && phoneView !== "props"}>
         {sections.map((section, index) => {
           const missingCount = workbenchSectionMissing(section, preview.missing).length;
           return (
@@ -250,7 +321,8 @@ export function ConfigurationSections({
               <div className="configuration-inspector__heading">
                 <div className="configuration-inspector__title">
                   <div className="configuration-inspector__heading-row">
-                    <h3><span aria-hidden="true">{workbenchSectionNumber(index)} · </span>{section.title}</h3>
+                    <span className="configuration-inspector__n" aria-hidden="true">{index + 1}</span>
+                    <h3>{section.title}</h3>
                     {section.fields.length === 0 ? (
                       <StatusBadge label={workbenchLayerStatusLabel("readonly")} tone="pending" />
                     ) : null}
@@ -293,6 +365,7 @@ export function ConfigurationSections({
                         hint={field.hint}
                         error={workbenchFieldError(field, preview.missing, drafts[field.id], technicalState === "current")}
                         options={field.options}
+                        disabled={readOnly}
                         onChange={(value) => onChange(field.id, value)}
                       />
                     ) : (
@@ -304,20 +377,21 @@ export function ConfigurationSections({
                         hint={field.hint}
                         error={workbenchFieldError(field, preview.missing, drafts[field.id], technicalState === "current")}
                         inputMode={field.type === "number" ? "decimal" : "text"}
+                        disabled={readOnly}
                         onChange={(value) => onChange(field.id, value)}
                       />
                     ),
                   )}
                 </div>
                 {section.fields.length > 0 &&
-                (section.componentId ? section.facts : preview.product.identityFacts).length > 0 ? (
+                (isComponent(section) ? section.facts : preview.product.identityFacts).length > 0 ? (
                   <aside
                     className="configuration-definition"
                     aria-label={`Definiție în context: ${section.title}`}
                   >
                     <span className="section-label">Din definiția produsului</span>
                     <dl>
-                      {(section.componentId ? section.facts : preview.product.identityFacts).map((fact) => (
+                      {(isComponent(section) ? section.facts : preview.product.identityFacts).map((fact) => (
                         <InfoRow key={fact.id} label={fact.label} value={fact.value} />
                       ))}
                     </dl>
@@ -332,7 +406,7 @@ export function ConfigurationSections({
                         key={detail.componentId}
                         details={detail}
                         state={technicalState}
-                        onEditField={openField}
+                        onEditField={readOnly ? undefined : openField}
                         returnHref={adminReturnHref}
                       />
                     ))
@@ -375,6 +449,7 @@ export function ConfigurationSections({
         readiness={preview.readiness}
         technicalState={technicalState}
         compact={compact}
+        consultOnly={readOnly}
         onOpen={(entry) => openField(entry.fieldId, true)}
       />
     </div>

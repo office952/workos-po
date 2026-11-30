@@ -707,6 +707,12 @@ describe("OperationWorkspace", () => {
     );
     expect(screen.getByRole("combobox", { name: "Schimbă operația" })).toHaveValue("task-wire");
     expect(screen.getByRole("option", { name: /01 · Debitare foaie CNC/ })).toBeInTheDocument();
+    const current = document.querySelector(".operational-task--current")!;
+    const action = current.querySelector(":scope > .ui-panel--operational");
+    const dossier = current.querySelector(":scope > .task-dossier");
+    expect(action).not.toBeNull();
+    expect(dossier).not.toBeNull();
+    expect(action!.compareDocumentPosition(dossier!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("shows the plan material on the operation when readiness lines are not adopted", async () => {

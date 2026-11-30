@@ -2,18 +2,21 @@ import type { PreviewTransport } from "../api/types";
 import { InfoRow } from "./InfoRow";
 import { ConfigurationTechnicalDetails, type TechnicalDetailsState } from "./ConfigurationTechnicalDetails";
 
-export function ConfigurationReview({ preview, drafts, onEdit, technicalState = "current", adminReturnHref }: {
+export function ConfigurationReview({ preview, drafts, onEdit, technicalState = "current", adminReturnHref, lockedNote }: {
   preview: PreviewTransport;
   drafts: Record<string, string>;
-  onEdit: (fieldId: string) => void;
+  /** Absent when the values are only consulted: no row offers an edit. */
+  onEdit?: (fieldId: string) => void;
   technicalState?: TechnicalDetailsState;
   adminReturnHref?: string;
+  /** Why the values can no longer change (issued or withdrawn variant). */
+  lockedNote?: string;
 }) {
   return <section className="configuration-summary" aria-label="Rezumat tehnic">
     <div className="configuration-summary__heading">
-      <span className="section-label">Înainte de confirmare</span>
-      <h2>Verifică configurația</h2>
-      <p>Verifică valorile acestei lucrări. Confirmarea le trimite pentru calcul și pregătirea ofertei.</p>
+      <span className="section-label">{lockedNote ? "Doar consultare" : "Înainte de confirmare"}</span>
+      <h2>{lockedNote ? "Configurația variantei" : "Verifică configurația"}</h2>
+      <p>{lockedNote ?? "Verifică valorile acestei lucrări. Confirmarea le trimite pentru calcul și pregătirea ofertei."}</p>
     </div>
     <div className="configuration-summary__sections">
       {preview.formSchema?.sections.map((section) => <section key={section.id} aria-label={`Rezumat: ${section.title}`}>
@@ -24,7 +27,7 @@ export function ConfigurationReview({ preview, drafts, onEdit, technicalState = 
           const missing = preview.missing.find((fact) => fact.fieldId === field.id);
           return <div key={field.id} className="configuration-summary__row">
             <dt>{field.label}</dt><dd>{display || "—"}{missing ? <span className="configuration-summary__missing">{missing.label} · de completat</span> : null}</dd>
-            <button type="button" aria-label={`Modifică ${field.label}`} onClick={() => onEdit(field.id)}>Modifică</button>
+            {onEdit ? <button type="button" aria-label={`Modifică ${field.label}`} onClick={() => onEdit(field.id)}>Modifică</button> : null}
           </div>;
         })}</dl>
       </section>)}

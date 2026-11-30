@@ -33,6 +33,78 @@ const complete = {
 const INTERNAL_KEYS =
   /"(internalCost|eic|eicTotal|marginAmount|markupAmount|costCompletenessIssues|triggeredRules|minimumMarginPercent|maximumNetValue|plannedCost|actualCost|bindingHash)"/;
 
+/** Structures that must be absent when the actor cannot see the price. */
+const CONCEALED_PRICE_KEYS = new Set([
+  "price",
+  "totals",
+  "installationNetPrice",
+  "eic",
+  "ownerInternalCost",
+  "internalCost",
+]);
+/** Configuration measurements are not commercial amounts. Identifiers and timestamps are not either. */
+const SKIP_DISCLOSURE_SUBTREE = new Set(["values"]);
+const TECHNICAL_DISCLOSURE_KEY = /(Id|Hash|At|ByLabel|ByRole|Code)$/;
+const NON_MONEY_COUNTERS = new Set(["version", "index", "missingCount"]);
+
+function isDigit(character: string | undefined): boolean {
+  return character !== undefined && character >= "0" && character <= "9";
+}
+
+/** Standalone amount, including 640.00 and 640,00. Digits inside an identifier do not match. */
+function mentionsProtectedAmount(text: string, amount: number): boolean {
+  if (!Number.isFinite(amount)) return false;
+  const raw = String(amount);
+  if (text.includes(`${raw},00`) || text.includes(`${raw}.00`)) return true;
+  let from = 0;
+  while (from <= text.length - raw.length) {
+    const at = text.indexOf(raw, from);
+    if (at < 0) return false;
+    if (!isDigit(text[at - 1]) && !isDigit(text[at + raw.length])) return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+/**
+ * Finds a protected amount in financial structures and in operator-facing text.
+ * Identifier and timestamp fields are ignored, so a UUID that happens to contain
+ * the same digits is not a disclosure.
+ */
+function commercialDisclosures(value: unknown, amount: number, concealStructures: boolean, path = "$"): string[] {
+  if (value === null || typeof value !== "object") return [];
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => commercialDisclosures(item, amount, concealStructures, `${path}[${index}]`));
+  }
+  const leaks: string[] = [];
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    const here = `${path}.${key}`;
+    if (SKIP_DISCLOSURE_SUBTREE.has(key) || TECHNICAL_DISCLOSURE_KEY.test(key)) continue;
+    if (child === null || child === undefined) continue;
+    if (concealStructures && CONCEALED_PRICE_KEYS.has(key)) {
+      leaks.push(`${here} is visible`);
+      continue;
+    }
+    if (typeof child === "number" && !NON_MONEY_COUNTERS.has(key) && child === amount) {
+      leaks.push(`${here}=${child}`);
+      continue;
+    }
+    if (typeof child === "string" && mentionsProtectedAmount(child, amount)) {
+      leaks.push(`${here} mentions ${amount}`);
+      continue;
+    }
+    leaks.push(...commercialDisclosures(child, amount, concealStructures, here));
+  }
+  return leaks;
+}
+
+function expectCommercialDisclosureAbsent(value: unknown, amount: number, concealStructures: boolean): void {
+  const leaks = commercialDisclosures(value, amount, concealStructures);
+  if (leaks.length > 0) {
+    throw new Error(`protected amount ${amount} disclosed: ${leaks.join("; ")}`);
+  }
+}
+
 afterEach(() => {
   resetCloudLoginAttemptGuard();
   resetAccessRateLimits();
@@ -157,6 +229,55 @@ async function decide(fixture: CloudFixture, owner: string, a: Org, variantId: s
   });
 }
 
+describe("commercial confidentiality assertions", () => {
+  const concealed = () => ({
+    variant: {
+      variantId: "var:ce600d1b-ab75-4d0c-a6aa-ca38a2fc6400",
+      updatedAt: "2026-11-30T20:12:21.640Z",
+      priceVisible: false,
+      price: null,
+      canSetPrice: false,
+      totals: null,
+      installationNetPrice: null,
+      offering: {
+        policy: {
+          mode: "OWNER_ONLY",
+          version: 0,
+          canSetPrice: false,
+          blockedReason: "În această firmă, prețul și înghețarea ofertei sunt stabilite de Proprietar.",
+        },
+        outcome: {
+          outcome: "NOT_PERMITTED",
+          message: "În această firmă, prețul și înghețarea ofertei sunt stabilite de Proprietar.",
+        },
+      },
+    },
+    values: { "volume.depthMm": "60", "face.confirmedAreaMm2": 250000 },
+  });
+
+  it("accepts a concealed price when an identifier contains the same digits", () => {
+    expect(() => expectCommercialDisclosureAbsent(concealed(), 640, true)).not.toThrow();
+  });
+
+  it("detects the protected price in a financial field", () => {
+    const body = concealed();
+    body.variant.price = { netPrice: 640 } as unknown as null;
+    expect(() => expectCommercialDisclosureAbsent(body, 640, true)).toThrow(/\.price is visible/);
+  });
+
+  it("detects a nested financial total", () => {
+    const body = concealed();
+    body.variant.totals = { netPrice: 640, vatAmount: 121.6, grossPrice: 761.6, currency: "EUR" } as unknown as null;
+    expect(() => expectCommercialDisclosureAbsent(body, 640, true)).toThrow(/\.totals is visible/);
+  });
+
+  it("detects the protected price stated in a message", () => {
+    const body = concealed();
+    body.variant.offering.outcome.message = "Prețul stabilit este 640 EUR.";
+    expect(() => expectCommercialDisclosureAbsent(body, 640, true)).toThrow(/message mentions 640/);
+  });
+});
+
 describe("saved quote variants", () => {
   it("keeps the product choice and the technical values on the request, for another user to continue", async () => {
     const fixture = createCloudFixture();
@@ -251,7 +372,7 @@ describe("saved quote variants", () => {
     expect(frozen.status, frozen.text).toBe(200);
     const snapshot = frozen.json?.quoteSnapshot as Json;
     expect(snapshot.inscription).toBe("CCV2");
-    expect(frozen.text).toContain("750");
+    expect((snapshot.commercial as Json).netPrice).toBe(750);
     const issued = await readVariant(fixture, a.owner, a, String(priced.variantId));
     expect(issued.variant).toMatchObject({ state: "ISSUED", action: "OPEN_QUOTE", quoteSnapshotId: snapshot.quoteSnapshotId });
     // An issued variant accepts no further write.
@@ -318,11 +439,25 @@ describe("the four commercial modes on a saved variant", () => {
     expect(owner.variant).toMatchObject({ state: "AWAITING_PRICE", action: "SET_PRICE" });
     expect(owner.values).toEqual(complete);
     const priced = (await setPrice(fixture, a.owner, a, owner.variant, 640)).json?.variant as Json;
-    expect(priced).toMatchObject({ state: "PRICE_SET", action: "ISSUE" });
+    expect(priced).toMatchObject({
+      state: "PRICE_SET",
+      action: "ISSUE",
+      priceVisible: true,
+      price: { netPrice: 640 },
+    });
+    const persisted = await readVariant(fixture, a.owner, a, String(priced.variantId));
+    expect(persisted.variant).toMatchObject({ priceVisible: true, price: { netPrice: 640 } });
     // The Comercial still does not see the price before the quote is issued.
     const hidden = await readVariant(fixture, a.member, a, String(priced.variantId));
-    expect(hidden.variant.price).toBeNull();
-    expect(hidden.text).not.toContain("640");
+    expect(hidden.variant).toMatchObject({
+      priceVisible: false,
+      price: null,
+      canSetPrice: false,
+      totals: null,
+      installationNetPrice: null,
+    });
+    expect(hidden.text).not.toMatch(INTERNAL_KEYS);
+    expectCommercialDisclosureAbsent(JSON.parse(hidden.text) as Json, 640, true);
     const frozen = await issue(fixture, a.owner, priced);
     expect(frozen.status, frozen.text).toBe(200);
     // Owner under the platform default: byte-for-byte pre-V1 quote, no offering record.
@@ -457,7 +592,8 @@ describe("the four commercial modes on a saved variant", () => {
     const exception = pricedOver.json?.variant as Json;
     expect(exception).toMatchObject({ state: "PRICE_PROPOSED", action: "REQUEST_APPROVAL" });
     expect(pricedOver.text).not.toMatch(INTERNAL_KEYS);
-    expect(pricedOver.text).not.toContain("1000");
+    expect((exception.price as Json).netPrice).toBe(1500);
+    expectCommercialDisclosureAbsent(pricedOver.json, 1000, false);
     expect((await issue(fixture, a.member, exception)).status).toBe(409);
     // After the price returns within the limits, no approval is needed.
     const back = (await setPrice(fixture, a.member, a, exception, 900)).json?.variant as Json;

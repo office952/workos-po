@@ -49,6 +49,11 @@
   text-transform: uppercase;
 }
 
+/* 10px on the tinted detail panel: the kicker tone stays under 4.5:1 there. */
+.branch-detail__kicker {
+  color: var(--color-text-secondary);
+}
+
 /* Workspace: register beside the contextual panel. */
 
 .request-workspace {

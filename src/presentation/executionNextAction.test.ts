@@ -110,6 +110,15 @@ describe("presentExecutionNextAction", () => {
       presentExecutionNextAction(task({ operatorRelation: "not_eligible" }), true),
     ).toBe("Necesită operator calificat");
     expect(
+      presentExecutionNextAction(
+        task({
+          operatorRelation: "not_eligible",
+          startBlockReason: "active_work_elsewhere",
+        }),
+        true,
+      ),
+    ).toBe("Ieși din operația la care lucrezi înainte să intri în alta.");
+    expect(
       presentExecutionNextAction(task({ operatorRelation: "owned_by_other" }), true),
     ).toBe("În lucru la alt operator");
   });

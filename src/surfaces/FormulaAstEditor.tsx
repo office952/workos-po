@@ -1,12 +1,15 @@
 import { SelectField } from "../components/SelectField";
 import { TextField } from "../components/TextField";
 import type { FormulaAdminItem, FormulaAstTransport } from "../adapters/formulasAdapter";
+import { formulaLabelBook, type FormulaLabelBook } from "../presentation/formulaDependencies";
 
 type FormulaAstEditorProps = {
   id: string;
   formula: FormulaAdminItem;
   value: FormulaAstTransport | null;
   disabled: boolean;
+  /** Operator names for the references; without it the editor shows generic names, never codes. */
+  labels?: FormulaLabelBook;
   onChange: (next: FormulaAstTransport) => void;
 };
 
@@ -18,18 +21,21 @@ const VALUE_KINDS = [
   { value: "COUNT", label: "Număr" },
 ];
 
+const GENERIC_LABELS = formulaLabelBook([], []);
+
 export function FormulaAstEditor({
   id,
   formula,
   value,
   disabled,
+  labels = GENERIC_LABELS,
   onChange,
 }: FormulaAstEditorProps) {
   const kinds = nodeKindOptions(formula);
   const current = value ?? defaultAst(formula);
 
   return (
-    <div>
+    <div className="adm-ast-node">
       <SelectField
         id={`${id}-kind`}
         label="Tip expresie"
@@ -40,7 +46,7 @@ export function FormulaAstEditor({
           onChange(astForKind(kind, formula, current));
         }}
       />
-      {renderBody(id, formula, current, disabled, onChange)}
+      {renderBody(id, formula, current, disabled, labels, onChange)}
     </div>
   );
 }
@@ -50,6 +56,7 @@ function renderBody(
   formula: FormulaAdminItem,
   current: FormulaAstTransport,
   disabled: boolean,
+  labels: FormulaLabelBook,
   onChange: (next: FormulaAstTransport) => void,
 ) {
   switch (current.kind) {
@@ -89,7 +96,7 @@ function renderBody(
           label="Setare tehnică"
           value={current.settingId}
           disabled={disabled}
-          options={formula.allowedConfigIds.map((item) => ({ value: item, label: item }))}
+          options={formula.allowedConfigIds.map((item) => ({ value: item, label: labels.settingLabel(item) }))}
           onChange={(settingId) => {
             onChange({ kind: "CONFIG_REF", settingId });
           }}
@@ -104,7 +111,7 @@ function renderBody(
           disabled={disabled}
           options={formula.allowedJobIds.map((item) => ({
             value: item,
-            label: item === "confirmedPerimeterMm" ? "Perimetru confirmat" : item,
+            label: labels.measurementLabel(item),
           }))}
           onChange={(inputId) => {
             onChange({ kind: "JOB_REF", inputId });
@@ -118,7 +125,7 @@ function renderBody(
           label="Formulă"
           value={current.formulaId}
           disabled={disabled}
-          options={formula.allowedFormulaIds.map((item) => ({ value: item, label: item }))}
+          options={formula.allowedFormulaIds.map((item) => ({ value: item, label: labels.formulaLabel(item) }))}
           onChange={(formulaId) => {
             onChange({ kind: "FORMULA_REF", formulaId });
           }}
@@ -131,6 +138,7 @@ function renderBody(
           formula={formula}
           value={current.operand}
           disabled={disabled}
+          labels={labels}
           onChange={(operand) => {
             onChange({ kind: "CEIL", operand });
           }}
@@ -147,6 +155,7 @@ function renderBody(
             formula={formula}
             value={current.left}
             disabled={disabled}
+            labels={labels}
             onChange={(left) => {
               onChange({ ...current, left });
             }}
@@ -156,6 +165,7 @@ function renderBody(
             formula={formula}
             value={current.right}
             disabled={disabled}
+            labels={labels}
             onChange={(right) => {
               onChange({ ...current, right });
             }}

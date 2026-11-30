@@ -2502,6 +2502,7 @@ function projectPlanView(
     runtime.materialReadinessContext(),
     runtime.externalProductionContext(),
     runtime.qualityControlProjection(record.plan.planId, viewerIsOwner),
+    currentOperatorId ? runtime.activeWorkTaskId(currentOperatorId) : null,
   );
 }
 

@@ -419,4 +419,16 @@ describe("projectStartOverview · missing data", () => {
     );
     expect(start.attention.entries).toEqual([]);
   });
+
+  it("does not say an offer does not exist yet when recorded offers are no longer followed up", () => {
+    const start = projectStartOverview(
+      input({ quotes: { status: "READY", value: projectQuoteOverview([quote("done", "ORDER_CREATED")]) } }),
+    );
+    const stage = start.flow.find((item) => item.id === "QUOTES");
+    expect(stage?.total).toBe(0);
+    expect(stage?.emptyLabel).toBe("Nicio ofertă de urmărit");
+    expect(stage?.emptyHint).toBe("Ofertele deja comandate sau închise rămân în registru.");
+    const untouched = projectStartOverview(input());
+    expect(untouched.flow.find((item) => item.id === "QUOTES")?.emptyLabel).toBe("Nicio ofertă încă");
+  });
 });

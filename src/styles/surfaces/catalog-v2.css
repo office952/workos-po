@@ -47,10 +47,8 @@
 
 /* ─── Type ─── */
 .catv2-eyebrow {
-  color: var(--cat-muted);
-  font: 500 11px/1.4 var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  color: var(--cat-accent);
+  font: 600 12px/1.4 var(--font-sans);
 }
 .catv2-h2 { font-size: 26px; font-weight: 600; line-height: 1.25; }
 .catv2-h3 { display: flex; align-items: baseline; gap: 10px; font-size: 18px; font-weight: 600; line-height: 1.3; }

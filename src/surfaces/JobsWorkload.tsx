@@ -12,9 +12,10 @@ import { SurfacePanel } from "../components/SurfacePanel";
 import { TextField } from "../components/TextField";
 import { invalidateAfterExecutionTaskChange } from "../data/invalidation";
 import { resourceKeys } from "../data/resourceKeys";
-import { loadPlanningWorkload } from "../data/routeLoaders";
+import { loadExecutionPlan, loadPlanningWorkload } from "../data/routeLoaders";
 import { useResource } from "../data/useResource";
 import { matchesSearch } from "../presentation/listFilter";
+import { presentStartCondition } from "../presentation/startCondition";
 import {
   effortFieldsFromMinutes,
   formatKnownQueuedEffort,
@@ -26,6 +27,15 @@ import {
 import { statusTone } from "../presentation/statusTone";
 import "../styles/surfaces/jobs-workload.css";
 import "../styles/surfaces/production-workspace.css";
+
+/** The start condition comes from the job's own execution plan (shared cache with the job sheet). */
+function WorkloadStartCondition({ task }: { task: PlanningWorkloadTaskTransport }) {
+  const plan = useResource(task.status === "PLANNED" ? resourceKeys.executionPlan(task.executionPlanId) : null, () => loadExecutionPlan(task.executionPlanId));
+  const planTask = plan.data?.tasks.find(item => item.taskId === task.taskId);
+  const condition = planTask ? presentStartCondition(planTask, "workload") : null;
+  if (!condition) return null;
+  return <p className="jobs-workload__condition" data-waiting={condition.waiting || undefined} data-attention={condition.attention || undefined}>{condition.text}</p>;
+}
 
 /** Optional cross-job view; opening it never allocates or starts work. */
 export function JobsWorkload({ active = true }: { active?: boolean }) {
@@ -98,6 +108,7 @@ export function JobsWorkload({ active = true }: { active?: boolean }) {
         </div>
         <div className="jobs-workload__operation"><strong>{task.processLabel}</strong>
           {task.providerBindingLabel ? <p>{task.providerBindingLabel}</p> : null}
+          <WorkloadStartCondition task={task} />
         </div>
         <StatusBadge label={task.statusLabel} tone={statusTone(task.status === "IN_PROGRESS" ? "warning" : "workflow")} />
         <div className="jobs-workload__actions">
@@ -118,7 +129,7 @@ export function JobsWorkload({ active = true }: { active?: boolean }) {
   }
 
   return <section hidden={!active} className="jobs-workload" aria-label="Pe utilaje și zone" data-surface="jobs-workload">
-    <div className="jobs-workload__intro"><h2>Pe utilaje și zone</h2><p>Operațiile deschise ale lucrărilor, grupate după resursa folosită. Lucrul începe în Atelier.</p></div>
+    <div className="jobs-workload__intro"><h2>Pe utilaje și zone</h2><p>Operațiile deschise ale lucrărilor, grupate după resursa folosită. Lucrul începe în Atelier.</p><p>Ordinea nu este o programare, iar WorkOS nu urmărește încă disponibilitatea utilajelor în timp: mai multe operații pe același utilaj nu înseamnă că este ocupat.</p></div>
     {actionError ? <InlineAlert tone="error" title="Estimarea nu s-a salvat">{actionError}</InlineAlert> : null}
     {actionSuccess ? <p role="status">{actionSuccess}</p> : null}
     {active && !data && workload.status !== "error" ? <LoadingFloor label="Se citesc operațiile atelierului" variant="operational" rows={3} /> : null}

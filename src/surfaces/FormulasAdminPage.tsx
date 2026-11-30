@@ -21,10 +21,17 @@ import { LoadingFloor } from "../components/LoadingFloor";
 import { invalidateAfterFormulasChange } from "../data/invalidation";
 import { writeResource } from "../data/resourceCache";
 import { resourceKeys } from "../data/resourceKeys";
-import { loadFormulasAdmin } from "../data/routeLoaders";
+import { loadFormulasAdmin, loadTechnicalSettingsAdmin } from "../data/routeLoaders";
 import { useResource } from "../data/useResource";
 import { presentAdminEditMeta } from "../presentation/adminEditMeta";
 import { formatTimestamp } from "../presentation/format";
+import {
+  formulaLabelBook,
+  formulaReferenceKindLabel,
+  formulaReferences,
+  formulasUsing,
+  type FormulaReference,
+} from "../presentation/formulaDependencies";
 import { administrationReturnFromSearch } from "../routing/administrationReturn";
 import { useUnsavedChangesGuard } from "../routing/useUnsavedChangesGuard";
 import { FormulaAstEditor } from "./FormulaAstEditor";
@@ -62,6 +69,8 @@ function mergeDrafts(
 
 export function FormulasAdminPage() {
   const admin = useResource(resourceKeys.formulasAdmin(), loadFormulasAdmin);
+  // The technical settings read names the settings a formula refers to (same capability as formulas).
+  const technical = useResource(resourceKeys.technicalAdmin(), loadTechnicalSettingsAdmin);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [errorMessage, setErrorMessage] = useState<ReactNode>(null);
   const [source, setSource] = useState<unknown>(null);
@@ -157,6 +166,7 @@ export function FormulasAdminPage() {
 
   const pending = saveState === "pending";
   const canEdit = Boolean(model?.canEdit);
+  const labels = formulaLabelBook(model?.formulas ?? [], technical.data?.settings ?? []);
 
   return (
     <AdminLayout
@@ -281,12 +291,17 @@ export function FormulasAdminPage() {
                         {errorMessage} Modificările tale sunt păstrate.
                       </InlineAlert>
                     ) : null}
+                    <FormulaChain
+                      dependsOn={formulaReferences(drafts[selected.formulaId] ?? selected.expression, labels)}
+                      usedBy={formulasUsing(selected.formulaId, model.formulas, labels)}
+                    />
                     <div className="adm-subsection">
                       <h3 className="adm-subsection__title">Expresie</h3>
                       <FormulaAstEditor
                         id={selected.formulaId}
                         formula={selected}
                         value={drafts[selected.formulaId] ?? selected.expression}
+                        labels={labels}
                         disabled={!canEdit || pending}
                         onChange={(expression) => {
                           setDrafts((current) => ({ ...current, [selected.formulaId]: expression }));
@@ -336,5 +351,34 @@ export function FormulasAdminPage() {
       ) : null}
       {guard}
     </AdminLayout>
+  );
+}
+
+/** AC-AI-01/02: the references read from the expression, worded „depinde de”; no value is computed. */
+function FormulaChain({ dependsOn, usedBy }: { dependsOn: readonly FormulaReference[]; usedBy: readonly FormulaReference[] }) {
+  if (dependsOn.length === 0 && usedBy.length === 0) return null;
+  return (
+    <dl className="adm-calc-chain" aria-label="Legăturile formulei">
+      {dependsOn.length > 0 ? <FormulaChainRow term="Depinde de" refs={dependsOn} /> : null}
+      {usedBy.length > 0 ? <FormulaChainRow term="Folosită de" refs={usedBy} /> : null}
+    </dl>
+  );
+}
+
+function FormulaChainRow({ term, refs }: { term: string; refs: readonly FormulaReference[] }) {
+  return (
+    <div className="adm-calc-chain__row">
+      <dt className="adm-calc-chain__term">{term}</dt>
+      <dd className="adm-calc-chain__refs-wrap">
+        <ul className="adm-calc-chain__refs">
+          {refs.map((ref) => (
+            <li key={`${ref.kind}:${ref.id}`} className="adm-calc-chain__ref">
+              {ref.label}
+              <span className="adm-calc-chain__kind">{formulaReferenceKindLabel(ref.kind)}</span>
+            </li>
+          ))}
+        </ul>
+      </dd>
+    </div>
   );
 }

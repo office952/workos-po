@@ -716,20 +716,6 @@ export function OperationWorkspace({
             <div><p className="section-label">{currentTask.scopeLabel}</p><h2>{currentTask.seqLabel} {currentTask.processLabel}</h2><p>{presentCurrentTaskRole(currentTask, actionableTask)}</p></div>
             <div className="execution-operation-heading__actions"><StatusBadge label={currentTask.statusLabel} tone={taskStatusKind(currentTask)}/><a className="text-link" href="#execution-actions">Lucrul meu ↓</a></div>
           </header>
-          <TaskDossierPanel
-            taskId={currentTask.taskId}
-            taskLabel={`${currentTask.seqLabel} ${currentTask.processLabel}`}
-            canInstruct={owner}
-            operatorIdentified={identified === true}
-            canWriteFiles={owner || identified === true}
-            sessionScope={[
-              planId,
-              cloud.user?.email ?? "",
-              cloud.organization?.organizationId ?? "",
-              String(readCloudBoundaryVersion()),
-              session.data?.personId ?? "",
-            ].join("|")}
-          />
           <SurfacePanel
             variant="operational"
             title="Lucrul meu"
@@ -1020,7 +1006,8 @@ export function OperationWorkspace({
             {plan?.siteInstallation && currentTask.scopeLabel === "Montaj la locație" ? (
               <SiteInstallationContextPanel context={plan.siteInstallation} />
             ) : null}
-            {currentTask.operatorRelation === "not_eligible" ? (
+            {currentTask.operatorRelation === "not_eligible" &&
+            currentTask.startBlockReason !== "active_work_elsewhere" ? (
               <p>Alt operator trebuie să preia această sarcină.</p>
             ) : null}
             {currentTask.materialBlockLabel ? (
@@ -1090,7 +1077,20 @@ export function OperationWorkspace({
             ) : null}
             </div>
           </SurfacePanel>
-
+          <TaskDossierPanel
+            taskId={currentTask.taskId}
+            taskLabel={`${currentTask.seqLabel} ${currentTask.processLabel}`}
+            canInstruct={owner}
+            operatorIdentified={identified === true}
+            canWriteFiles={owner || identified === true}
+            sessionScope={[
+              planId,
+              cloud.user?.email ?? "",
+              cloud.organization?.organizationId ?? "",
+              String(readCloudBoundaryVersion()),
+              session.data?.personId ?? "",
+            ].join("|")}
+          />
         </article>
       ) : null}
       {!plan && planResource.status !== "error" ? (

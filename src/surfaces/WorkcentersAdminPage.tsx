@@ -515,7 +515,6 @@ export function WorkcentersAdminPage({
     [];
   const movableWorkcenters =
     model?.workcenters.filter((item) => item.lifecycle !== "RETIRED") ?? [];
-
   const draftSubject = machineDirty && currentMachine ? currentMachine.label : currentWorkcenter?.label ?? "zonă";
   const guard = useUnsavedChangesGuard({
     dirty: Boolean(model?.canEdit) && draftDirty,
@@ -608,6 +607,28 @@ export function WorkcentersAdminPage({
               {errorMessage}
             </InlineAlert>
           ) : null}
+          <AdminSection
+            title="Acoperire curentă"
+            description="Ce capabilități au deja o zonă sau un utilaj activ. Arată unde se poate lucra, nu cât se poate planifica."
+          >
+            {model.coverage.filter((item) => item.coverage !== "NO_PROVIDER").length === 0 ? (
+              <p>Nicio capabilitate nu este acoperită încă.</p>
+            ) : (
+              <ul className="adm-coverage" aria-label="Capabilități acoperite">
+                {model.coverage
+                  .filter((item) => item.coverage !== "NO_PROVIDER")
+                  .map((item) => (
+                    <li key={item.label} className="adm-coverage__item">
+                      <strong>{item.label}</strong>
+                      <span className="adm-coverage__detail">
+                        {item.coverageLabel}
+                        {item.providerLabels.length > 0 ? ` · ${item.providerLabels.join(", ")}` : ""}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </AdminSection>
           {model.workcenters.length === 0 ? (
             <EmptyState
               title="Nu există zone de lucru"
@@ -697,6 +718,7 @@ export function WorkcentersAdminPage({
                   {selectedMachine ? (
                     <MachineDetail
                       machine={selectedMachine}
+                      zoneLabel={selectedWorkcenter?.label ?? null}
                       workcenters={movableWorkcenters}
                       editEnabled={editEnabled}
                       canEdit={model.canEdit}
@@ -731,22 +753,6 @@ export function WorkcentersAdminPage({
               }
             />
           )}
-          <AdminSection title="Acoperire curentă" description="Ce capabilități au deja o zonă sau un utilaj activ.">
-            {model.coverage.filter((item) => item.coverage !== "NO_PROVIDER").length === 0 ? (
-              <p>Nicio capabilitate nu este acoperită încă.</p>
-            ) : (
-              <ul className="adm-bullets">
-                {model.coverage
-                  .filter((item) => item.coverage !== "NO_PROVIDER")
-                  .map((item) => (
-                    <li key={item.label}>
-                      {item.label}: {item.coverageLabel}
-                      {item.providerLabels.length > 0 ? ` · ${item.providerLabels.join(", ")}` : ""}
-                    </li>
-                  ))}
-              </ul>
-            )}
-          </AdminSection>
         </>
       ) : null}
       {creating === "workcenter" ? (
@@ -1002,33 +1008,19 @@ function WorkcenterDetail({
           </Button>
         </>
       ) : null}
-      <p className="section-label">Capabilități</p>
-      {workcenter.capabilityIds.length === 0 ? (
-        <p>Nu are capabilități atribuite.</p>
-      ) : (
-        workcenter.capabilityIds.map((id) => {
-          const label = catalog.find((item) => item.id === id)?.label ?? "";
-          return (
-            <div key={id} className="stack">
-              <p>{label}</p>
-              {canEdit && active ? (
-                <Button
-                  variant="ghost"
-                  disabled={!editEnabled}
-                  onClick={() => onRemoveCapability(id)}
-                >
-                  Retrage capabilitatea
-                </Button>
-              ) : null}
-            </div>
-          );
-        })
-      )}
+      <CapabilityList
+        ids={workcenter.capabilityIds}
+        catalog={catalog}
+        removable={canEdit && active}
+        disabled={!editEnabled}
+        emptyText="Zona nu are capabilități atribuite."
+        onRemove={onRemoveCapability}
+      />
       {canEdit && active && assignable.length > 0 ? (
         <>
           <SelectField
             id="workcenter-capability"
-            label="Capabilitate"
+            label="Capabilitate de adăugat"
             value={capabilityId}
             disabled={!editEnabled}
             options={assignable.map((item) => ({ value: item.id, label: item.label }))}
@@ -1067,6 +1059,7 @@ function WorkcenterDetail({
 
 function MachineDetail({
   machine,
+  zoneLabel,
   workcenters,
   editEnabled,
   canEdit,
@@ -1087,6 +1080,7 @@ function MachineDetail({
   onRemoveCapability,
 }: {
   machine: WorkcenterAdminMachine;
+  zoneLabel: string | null;
   workcenters: readonly WorkcenterAdminWorkcenter[];
   editEnabled: boolean;
   canEdit: boolean;
@@ -1108,9 +1102,11 @@ function MachineDetail({
 }) {
   const active = machine.lifecycle !== "RETIRED";
   return (
+    <div className="adm-machine-detail">
     <SurfacePanel
       title={machine.label}
       label="Detaliu utilaj"
+      description={zoneLabel ? `Utilaj în ${zoneLabel}` : "Utilaj"}
       status={
         <StatusBadge
           label={machine.lifecycleLabel}
@@ -1158,28 +1154,14 @@ function MachineDetail({
           </Button>
         </>
       ) : null}
-      <p className="section-label">Capabilități</p>
-      {machine.capabilityIds.length === 0 ? (
-        <p>Nu are capabilități atribuite.</p>
-      ) : (
-        machine.capabilityIds.map((id) => {
-          const label = catalog.find((item) => item.id === id)?.label ?? "";
-          return (
-            <div key={id} className="stack">
-              <p>{label}</p>
-              {canEdit && active ? (
-                <Button
-                  variant="ghost"
-                  disabled={!editEnabled}
-                  onClick={() => onRemoveCapability(id)}
-                >
-                  Retrage capabilitatea
-                </Button>
-              ) : null}
-            </div>
-          );
-        })
-      )}
+      <CapabilityList
+        ids={machine.capabilityIds}
+        catalog={catalog}
+        removable={canEdit && active}
+        disabled={!editEnabled}
+        emptyText="Utilajul nu are capabilități atribuite."
+        onRemove={onRemoveCapability}
+      />
       {canEdit && active && assignable.length > 0 ? (
         <>
           <SelectField
@@ -1201,5 +1183,54 @@ function MachineDetail({
       ) : null}
       {pending ? <LoadingIndicator label="Se salvează utilajul" /> : null}
     </SurfacePanel>
+    </div>
+  );
+}
+
+/** What a zone or a machine can host; each one can be withdrawn on its own, named in full. */
+function CapabilityList({
+  ids,
+  catalog,
+  removable,
+  disabled,
+  emptyText,
+  onRemove,
+}: {
+  ids: readonly string[];
+  catalog: readonly { id: string; label: string }[];
+  removable: boolean;
+  disabled: boolean;
+  emptyText: string;
+  onRemove: (capabilityId: string) => void;
+}) {
+  return (
+    <>
+      <p className="section-label">Capabilități</p>
+      {ids.length === 0 ? (
+        <p>{emptyText}</p>
+      ) : (
+        <ul className="adm-capabilities">
+          {ids.map((id) => {
+            const label = catalog.find((item) => item.id === id)?.label ?? "Capabilitate";
+            return (
+              <li key={id} className="adm-capabilities__item" data-static={removable ? undefined : "true"}>
+                {label}
+                {removable ? (
+                  <button
+                    type="button"
+                    className="adm-capabilities__remove"
+                    disabled={disabled}
+                    aria-label={`Retrage capabilitatea ${label}`}
+                    onClick={() => onRemove(id)}
+                  >
+                    Retrage
+                  </button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }

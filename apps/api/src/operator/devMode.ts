@@ -20,9 +20,14 @@ export function isDevOperatorBypassRequested(env: DevOperatorEnv = process.env):
   return env.WORKOS_DEV_OPERATOR_BYPASS === "1";
 }
 
-/** Both non-production runtime AND explicit bypass flag required. */
+/** Bypass exists only for an explicit local test or development process. */
+export function isExplicitDevOperatorRuntime(env: DevOperatorEnv = process.env): boolean {
+  return env.NODE_ENV === "development" || env.NODE_ENV === "test";
+}
+
+/** Both an explicit non-production runtime AND the bypass flag are required. */
 export function isDevOperatorModeEnabled(env: DevOperatorEnv = process.env): boolean {
-  return !isProductionRuntime(env) && isDevOperatorBypassRequested(env);
+  return isExplicitDevOperatorRuntime(env) && !isProductionRuntime(env) && isDevOperatorBypassRequested(env);
 }
 
 export function getConfiguredDevOperatorPersonId(
@@ -37,9 +42,9 @@ export function getConfiguredDevOperatorPersonId(
  * Call once at API process boot before listen.
  */
 export function assertDevOperatorConfigSafe(env: DevOperatorEnv = process.env): void {
-  if (isProductionRuntime(env) && isDevOperatorBypassRequested(env)) {
+  if (isDevOperatorBypassRequested(env) && !isDevOperatorModeEnabled(env)) {
     throw new Error(
-      "Refusing to start: WORKOS_DEV_OPERATOR_BYPASS=1 is forbidden when NODE_ENV=production.",
+      "Refusing to start: WORKOS_DEV_OPERATOR_BYPASS=1 is allowed only when NODE_ENV is development or test.",
     );
   }
 }

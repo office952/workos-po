@@ -174,6 +174,7 @@ import {
   persistTaskComplete,
   persistTaskStart,
 } from "../execution/store.js";
+import { readActiveWorkTaskId } from "../execution/workSessionStore.js";
 import {
   addTaskArtifact as storeAddTaskArtifact,
   addTaskDossierEntry as storeAddTaskDossierEntry,
@@ -691,6 +692,7 @@ export type ProductSystemRuntime = {
   logoutOperatorSession(rawToken: string | undefined | null): void;
   personHasOperatorPin(personId: string): boolean;
   getOperatorTaskInbox(personId: string): OperatorTaskInboxProjection | null;
+  activeWorkTaskId(personId: string): string | null;
   readInventory(): InventoryStockProjection;
   readInventoryItem(resourceId: string): InventoryItemDetail | null;
   recordInventoryAdjustment(
@@ -1385,6 +1387,9 @@ export function createProductSystemRuntimeFromOpenDb(
         providerRegistry: currentProviderRegistry(),
         material: readMaterialReadinessContext(db),
       });
+    },
+    activeWorkTaskId(personId) {
+      return readActiveWorkTaskId(db, personId);
     },
     listPeople() {
       return listPeople(db);

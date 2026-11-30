@@ -4,6 +4,16 @@ import type { SqliteDatabase } from '../persistence/sqlite.js';
 type Row = { session_id: string; task_id: string; person_id: string; person_label: string;
   started_at: string; ended_at: string | null; end_kind: 'LEFT' | 'COMPLETED' | null };
 
+/** The open participation of one person, across every plan. Null when they are free. */
+export function readActiveWorkTaskId(db: SqliteDatabase, personId: string): string | null {
+  const row = db
+    .prepare(
+      "SELECT task_id FROM execution_work_sessions WHERE person_id = ? AND ended_at IS NULL",
+    )
+    .get(personId) as { task_id: string } | undefined;
+  return row?.task_id ?? null;
+}
+
 export function readWorkSessions(db: SqliteDatabase, planId: string): WorkSession[] {
   return (db.prepare('SELECT * FROM execution_work_sessions WHERE plan_id = ? ORDER BY started_at, session_id').all(planId) as Row[])
     .map(r => ({ sessionId: r.session_id, taskId: r.task_id, personId: r.person_id, personLabel: r.person_label,

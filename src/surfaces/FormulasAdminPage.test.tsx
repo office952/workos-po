@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormulasAdminPage } from "./FormulasAdminPage";
@@ -146,8 +146,18 @@ describe("FormulasAdminPage", () => {
     render(<FormulasAdminPage />);
 
     expect((await screen.findAllByText("Cantitate module LED")).length).toBeGreaterThan(0);
-    expect(screen.getByText("Sarcină LED totală")).toBeInTheDocument();
+    expect(screen.getAllByText("Sarcină LED totală").length).toBeGreaterThan(0);
     expect(screen.getByText("Capacitate minimă sursă")).toBeInTheDocument();
+    // Wave 3 · AC-AI-02: the open formula names what it reads and what reads it, from the expression.
+    const chain = document.querySelector<HTMLElement>("[aria-label='Legăturile formulei']")!;
+    expect(chain).not.toBeNull();
+    expect(within(chain).getByText("Depinde de")).toBeInTheDocument();
+    expect(within(chain).getByText("Folosită de")).toBeInTheDocument();
+    expect(within(chain).getByText("Sarcină LED totală")).toBeInTheDocument();
+    expect(within(chain).getByText("Perimetru confirmat")).toBeInTheDocument();
+    // A setting reference is never shown by its code, in the chain or in the editor.
+    expect(screen.queryByText("ledPitchMm")).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "ledPitchMm" })).not.toBeInTheDocument();
     // The internal id is support detail, not the reading line.
     expect(screen.getByText("Identificator: LIGHTING_FRONT_LED.ledModuleQuantity")).toBeInTheDocument();
     expect(screen.getByText("Detalii pentru suport")).toBeInTheDocument();

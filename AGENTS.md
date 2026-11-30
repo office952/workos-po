@@ -115,9 +115,9 @@ Normal operator UI does not expose internal jargon: hashes, DTO names, raw codes
 
 ## UI/UX authority
 
-Current policy: `docs/architecture/WORKOS_UIUX_AUTHORITY_CURRENT.md` (Owner update 2026-10-31).
+Current policy: `docs/architecture/WORKOS_UIUX_AUTHORITY_CURRENT.md` (Owner update 2026-11-28; the 2026-10-31 workflow remains the historical Figma record).
 
-**WorkOS-N is the single active Figma design workspace**: https://www.figma.com/design/rM71g74Ph0mkAjAtWuLahy/WorkOS-N (`rM71g74Ph0mkAjAtWuLahy`). For substantial new UI/UX changes, design and refine first in the relevant existing WorkOS-N page/section, secure scoped Owner design acceptance, then implement in the root frontend and prove Figma-to-browser parity. Do not create new Figma files or pages by default; preserve existing accepted and historical frames. A concept is not an approved design.
+Authority order: Owner direction, then canonical WorkOS for functional and technical truth, then Precision Studio as the visual and interaction reference for domains already matured there, then WorkOS-N as the historical Figma workspace and the instrument for future design needs, then the canonical runtime as proof of what is implemented. Precision Studio is not a business authority. Reconstructing a matured Precision Studio surface in Figma is not required before implementation. Future design that is not already matured there still uses WorkOS-N (`rM71g74Ph0mkAjAtWuLahy`). Do not create new Figma files or pages by default; preserve existing accepted and historical frames. A concept is not an approved design. Full visual transfer is a later wave, not this authority note.
 
 Product Truth stays in `apps/api` and `packages/domain`; the root frontend remains the presentation implementation. Figma does not own business contracts, permissions, pricing or execution. Historical WorkOs-F and other Figma files are not reinstated as live design authority. Prior mandatory palettes and visual prescriptions remain retired.
 
@@ -216,6 +216,7 @@ For frontend-only features, check whether the new frontend can reuse the existin
 ## Current flow and status
 
 - Active responsibilities: `docs/architecture/REQUEST_CATALOG_CONFIGURATION_CANON.md`.
+- Product map for a new session: `docs/WORKOS_MASTER_CONTEXT.md`. Findings and open checks: `docs/governance/WORKOS_BASELINE_REGISTER_V1.md`.
 - Living implementation status and accepted history: `docs/ROADMAP.md` (start with its "Current status" block; last verified main, Gate A/B and HOLDs).
 - Pilot readiness: `docs/PILOT_READINESS_GATE_V1.md` (Gate A/B HOLD), `docs/PILOT_ORGANIZATION_SETUP_V1.md`, synthetic runbook `docs/PILOT_SYNTHETIC_RUNBOOK_V1.md` (N-029).
 - Configuration-First architecture: `docs/architecture/WORKOS_CONFIGURATION_FIRST_CANON.md`.

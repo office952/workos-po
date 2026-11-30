@@ -11,6 +11,7 @@ import { projectCustomerWorkspace } from "../../customers/workspace.js";
 import { createCustomer } from "../../customers/identity.js";
 import type { CommercialOfferDisposition, CommercialState } from "../closure/types.js";
 import { projectOfferCommercialStatus } from "./offerStatus.js";
+import { filterQuoteOverview, projectQuoteOverview } from "../../quotes/overview.js";
 
 const REQUEST_ID = "crq:journey";
 const REQUEST_HREF = "/requests/crq%3Ajourney";
@@ -422,5 +423,22 @@ describe("request commercial journey", () => {
     expect(quotes.filter((quote) => quote.needsAttention)).toHaveLength(1);
     expect(workspace.summary.commercialActionableCount).toBe(1);
     expect(workspace.summary.requestNeedsAction + workspace.summary.quoteNeedsAction).toBe(1);
+  });
+
+  it("14 · an ordered offer does not hide a second offer that still has no decision", () => {
+    const ordered = offer({ id: "ordered", stage: "ORDER_CREATED", minute: 1 });
+    const waiting = offer({ id: "waiting", stage: "QUOTE_CREATED", minute: 2 });
+    const journey = project([ordered, waiting]);
+    expect(journey.offerSummary).toMatchObject({
+      count: 2,
+      ordered: 1,
+      awaitingCustomer: 1,
+    });
+    expect(journey.offerSummary.summaryLabel).toContain("1 cu comandă");
+    expect(journey.offerSummary.summaryLabel).toContain("1 nedecisă");
+    expect(journey.waiting.map((item) => item.quoteSnapshotId)).toEqual(["waiting"]);
+    expect(journey.needsAttention).toBe(false);
+    const filtered = filterQuoteOverview(projectQuoteOverview([ordered, waiting]), "FOLLOW_UP");
+    expect(filtered.map((item) => item.quoteSnapshotId)).toEqual(["waiting"]);
   });
 });

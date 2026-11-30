@@ -256,7 +256,9 @@
   .job-sheet__header-action { width: 100%; }
   .job-sheet__header-action .button,
   .job-sheet__header-action .job-sheet__link-button { max-width: 100%; }
-  .job-sheet .lifecycle { grid-template-columns: minmax(0, 1fr); }
+  /* Two compact columns keep the whole journey to three rows above the sections. */
+  .job-sheet .lifecycle { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .job-sheet .lifecycle__step { padding: 6px 8px; gap: 2px; }
   .job-sheet__operations .job-plan__table-wrap { max-height: 360px; }
 }
 

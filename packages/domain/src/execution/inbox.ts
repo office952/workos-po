@@ -17,6 +17,7 @@ import {
   type MaterialReadinessContext,
 } from "./materialReadiness.js";
 import type { AcceptedProductionSnapshot } from "../production/snapshot.js";
+import { activeWorkSessions } from "./workSessions.js";
 import {
   workcenterRegistry,
   type WorkcenterRegistry,
@@ -96,6 +97,14 @@ export function projectOperatorTaskInbox(input: {
   const providerRegistry = input.providerRegistry ?? workcenterRegistry;
   const material = input.material ?? DISABLED_MATERIAL_READINESS;
   const items: OperatorInboxTaskItem[] = [];
+  let activeWorkTaskId: string | null = null;
+  for (const plan of plans) {
+    for (const task of plan.record.tasks) {
+      if (activeWorkSessions(task).some((session) => session.personId === currentOperator.personId)) {
+        activeWorkTaskId = task.taskId;
+      }
+    }
+  }
 
   for (const plan of plans) {
     const view = projectExecutionPlanView(
@@ -106,6 +115,9 @@ export function projectOperatorTaskInbox(input: {
       currentOperator.personId,
       providerRegistry,
       material,
+      undefined,
+      undefined,
+      activeWorkTaskId,
     );
     const byId = new Map(view.tasks.map((task) => [task.taskId, task]));
     for (const task of view.tasks) {
