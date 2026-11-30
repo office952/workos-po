@@ -149,8 +149,8 @@ async function workcenters(ctx) {
       await ui.click("Adaugă zona", { scope: ui.dialog });
       await ui.waitText(new RegExp(z.zone));
       if (z.zoneCap) {
-        await ui.fill("Capabilitate", z.zoneCap);
-        await ui.clickNear("Capabilitate", "Atribuie capabilitatea");
+        await ui.fill("Capabilitate de adăugat", z.zoneCap);
+        await ui.clickNear("Capabilitate de adăugat", "Atribuie capabilitatea");
       }
       if (await ui.canClick("Activează zona")) await ui.click("Activează zona");
       if (z.machine) {
