@@ -47,10 +47,23 @@ const SKIP_DISCLOSURE_SUBTREE = new Set(["values"]);
 const TECHNICAL_DISCLOSURE_KEY = /(Id|Hash|At|ByLabel|ByRole|Code)$/;
 const NON_MONEY_COUNTERS = new Set(["version", "index", "missingCount"]);
 
+function isDigit(character: string | undefined): boolean {
+  return character !== undefined && character >= "0" && character <= "9";
+}
+
+/** Standalone amount, including 640.00 and 640,00. Digits inside an identifier do not match. */
 function mentionsProtectedAmount(text: string, amount: number): boolean {
+  if (!Number.isFinite(amount)) return false;
   const raw = String(amount);
   if (text.includes(`${raw},00`) || text.includes(`${raw}.00`)) return true;
-  return new RegExp(`(^|[^0-9])${raw}([^0-9]|$)`).test(text);
+  let from = 0;
+  while (from <= text.length - raw.length) {
+    const at = text.indexOf(raw, from);
+    if (at < 0) return false;
+    if (!isDigit(text[at - 1]) && !isDigit(text[at + raw.length])) return true;
+    from = at + 1;
+  }
+  return false;
 }
 
 /**
