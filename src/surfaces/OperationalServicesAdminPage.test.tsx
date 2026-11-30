@@ -100,6 +100,53 @@ describe("OperationalServicesAdminPage", () => {
     expect(screen.getByRole("radio", { name: /Ambele/ })).toBeChecked();
   });
 
+  it("shows no saved choice as its own state and lets the owner confirm „Dezactivat” explicitly", async () => {
+    let mode: string | null = null;
+    const fetchMock = vi.fn((input: RequestInfo, init?: RequestInit) => {
+      void input;
+      if (String(init?.method ?? "GET") === "PATCH") {
+        mode = (JSON.parse(String(init?.body ?? "{}")) as { offerMode: string }).offerMode;
+      }
+      return jsonResponse(payload(mode as unknown as string));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<OperationalServicesAdminPage />);
+    expect(await screen.findByText(/Nicio alegere salvată încă/)).toBeInTheDocument();
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio).not.toBeChecked();
+    }
+    await user.click(screen.getByRole("radio", { name: /Dezactivat/ }));
+    expect(screen.getByRole("region", { name: "Modificări nesalvate" })).toHaveTextContent(
+      "nicio alegere salvată → Dezactivat",
+    );
+    await user.click(screen.getByRole("button", { name: "Salvează modul" }));
+    expect(await screen.findByText("Modul a fost salvat")).toBeInTheDocument();
+    expect(mode).toBe("SERVICE_DISABLED");
+  });
+
+  it("stays editable after a save whose answer, like the API's, carries no canWrite", async () => {
+    let mode = "SERVICE_DISABLED";
+    const fetchMock = vi.fn((input: RequestInfo, init?: RequestInit) => {
+      void input;
+      if (String(init?.method ?? "GET") === "PATCH") {
+        mode = (JSON.parse(String(init?.body ?? "{}")) as { offerMode: string }).offerMode;
+        const { services } = payload(mode);
+        return jsonResponse({ alreadyApplied: false, record: { capabilityId: "SITE_INSTALLATION", offerMode: mode }, services });
+      }
+      return jsonResponse(payload(mode));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<OperationalServicesAdminPage />);
+    await user.click(await screen.findByRole("radio", { name: /Intern/ }));
+    await user.click(screen.getByRole("button", { name: "Salvează modul" }));
+    expect(await screen.findByText("Modul a fost salvat")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Intern/ })).toBeChecked();
+    expect(screen.queryByText("Modul de serviciu este doar pentru citire.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Editarea nu este disponibilă pentru acest rol.")).not.toBeInTheDocument();
+  });
+
   it("is read-only for members", async () => {
     vi.stubGlobal("fetch", vi.fn(() => jsonResponse(payload("INTERNAL", false))));
     render(<OperationalServicesAdminPage />);

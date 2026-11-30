@@ -63,6 +63,21 @@ describe("Cereri și oferte · the view of the workspace (N-020, 640:11188)", ()
     expect(new Set(view.groups.flatMap((group) => group.offers.map((offer) => offer.quote.quoteSnapshotId))).size).toBe(4);
   });
 
+  it("keeps both offers when one is ordered and another still needs follow-up", () => {
+    const mixed = {
+      requests: [request("m")],
+      quotes: [
+        quote("ordered", "m", { stage: "ORDER_CREATED", stageLabel: "Cu comandă", orderSnapshotId: "o", ...ordered }),
+        quote("open", "m", waiting),
+      ],
+      jobs: [job("j", "m", "o")],
+    };
+    const view = buildRequestsView(mixed, () => null, { ...none, attention: true });
+    expect(view.groups.map((group) => group.request.requestId)).toEqual(["m"]);
+    expect(view.groups[0]?.offers.map((offer) => offer.quote.quoteSnapshotId).sort()).toEqual(["open", "ordered"]);
+    expect(view.offers.map((offer) => offer.quote.quoteSnapshotId)).toEqual(["open"]);
+  });
+
   it("keeps a request without an offer in Pe cereri unless a filter excludes it", () => {
     const lonely = { ...workspace, requests: [...workspace.requests, request("d", { title: "Totem" })] };
     expect(buildRequestsView(lonely, siteOf, none).groups.map((group) => group.request.requestId)).toContain("d");

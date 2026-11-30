@@ -10,9 +10,86 @@ NO PARTIAL PRODUCTION CUTOVER
 NO PARALLEL PRODUCT TRUTH
 ```
 
-## Current status (2026-11-16)
+## Current status (2026-11-30)
 
-Last verified `main`: `68a2ef9fbcff61946d4d0ce2187773b7262cbe45` (PR #135 merge, 2026-11-16). This block supersedes the current-state lines of the 2026-10-14 PILOT-0 block below, which stays as that date's record. Integration is not Owner acceptance; acceptance is recorded per PR.
+Owner accepted Waves 0–5 locally and accepted Master Product Baseline V1 with the limitations recorded in `docs/WORKOS_MASTER_CONTEXT.md` and `docs/governance/WORKOS_BASELINE_REGISTER_V1.md`. Acceptance is not production certification, not a real-company pilot, and not SaaS launch. `origin/main` is still `d0ea8e9d564fb433118e0d8c72f7c072bad5c037` until the consolidated feature PR is merged. Merge requires a separate Owner GO.
+
+```text
+MAIN = d0ea8e9d564fb433118e0d8c72f7c072bad5c037
+WAVES_0_5 = OWNER_ACCEPTED_LOCAL / CONSOLIDATED_ON_FEATURE_BRANCH
+MASTER_PRODUCT_BASELINE_V1 = OWNER_ACCEPTED_WITH_LIMITATIONS
+GENERAL_AUDIT_PHASE = CLOSED_WITH_LIMITATIONS
+R00 = CANONICAL_BASELINE_AND_PRESERVATION
+R01 = PRODUCT_STABILIZATION / PROPOSED / NOT_AUTHORIZED
+R02 = CUSTOMER_AUTONOMY / PROPOSED / NOT_AUTHORIZED
+R03 = SMART_MODULARITY / PROPOSED / NOT_AUTHORIZED
+R04 = SAAS_PRODUCTION_FOUNDATION / PROPOSED / NOT_AUTHORIZED
+R05 = FIRST_REAL_COMPANY_PILOT / NOT_AUTHORIZED
+R06 = COMMERCIAL_LAUNCH / NOT_AUTHORIZED
+R07 = PRODUCT_EXPANSION / NOT_AUTHORIZED
+PILOT_GATE_A = HOLD
+PILOT_GATE_B = HOLD
+DEPLOY_PRODUCTION = HOLD / NOT_AUTHORIZED
+NEXT_IMPLEMENTATION = HOLD
+```
+
+The 2026-11-28 block below is that date's record. Its line `OWNER_ACCEPTANCE_NOT_RECORDED` for Wave 0 is superseded by this block. It is not deleted.
+
+Counts from the baseline, with their denominators. They are an inventory, not a certificate:
+
+- 18 domain ownership zones.
+- 32 classified capabilities.
+- 43 frontend route patterns, of which 40 are functional surfaces.
+- 217 static API method-and-path registrations. Authorization was not reviewed on each one.
+- 96 `CREATE TABLE` names in migrations, including historical names. Business entities were not fully enumerated.
+- 28 routes opened on a fresh synthetic runtime (2026-11-30 addendum). This does not add to the 6 earlier operational captures without checking overlap, and it is not full E2E.
+- Eight company profiles were not fully demonstrated.
+- Security and hosted SaaS operations remain partial.
+
+Next proposed initiative is R01. It is not started. Open checks transferred to R01–R04 are listed in the baseline register.
+
+## Previous status (2026-11-28)
+
+Last verified `origin/main` on that date: `d0ea8e9d564fb433118e0d8c72f7c072bad5c037` (PR #143 merge, 2026-11-24). The 2026-11-16 block below is that date's record. Integration is not Owner acceptance.
+
+```text
+MAIN = d0ea8e9d564fb433118e0d8c72f7c072bad5c037
+SCHEMA_ORGANIZATION_PLANE_LAST = 054_commercial_continuity_v2
+ORGANIZATION_ACCESS_V1 = INTEGRATED_ON_MAIN (PR #134) / OFF_BY_DEFAULT (WORKOS_ORG_ROLES_V1 != on)
+ORGANIZATION_ACCESS_V1_REAL_ENABLEMENT = HOLD / OWNER_GO_REQUIRED
+PILOT_GATE_A = HOLD
+PILOT_GATE_B = HOLD
+DEPLOY_PRODUCTION = HOLD / NOT_AUTHORIZED
+CANONICAL_FOUNDATION_WAVE_0 = IMPLEMENTED_LOCAL / NOT_INTEGRATED / OWNER_ACCEPTANCE_NOT_RECORDED
+BLOCK_1 = Canonical Foundation (this wave; local, not merged)
+BLOCK_2 = Visual Foundation and Product System (IMPLEMENTED_LOCAL / NOT_INTEGRATED / OWNER_ACCEPTANCE_NOT_RECORDED)
+BLOCK_3 = Business Experience Integration (PLANNED)
+BLOCK_4 = Integrated Product Verification (PLANNED)
+WAVE_7_EXTRA_CAPABILITIES = SEPARATE / NOT_STARTED
+```
+
+Integrated on `main` after the 2026-11-16 block (first-parent merges through #143):
+
+| PR | Scope | State on main |
+| --- | --- | --- |
+| #136 | Commercial and financial control, migration 053 | Integrated. Owner visual acceptance was pending at merge. |
+| #137 | Commercial role clarity | Integrated. |
+| #138 | Start focus and operational flow | Integrated. |
+| #139 | Assembly supervision coherence | Integrated. |
+| #140 | V8 G1–G3 correction | Integrated. |
+| #141 | Commercial continuity V2, migration 054 | Integrated. |
+| #142 | Commercial assembly continuity | Integrated. |
+| #143 | Commercial coherence | Integrated. `HEAD` of verified `main`. |
+
+`ADMIN_TOOLING_DEBT` stays recorded and unimplemented: organization provisioning and the first owner CLI, adding a user outside invitation, scoped-role activation by `WORKOS_ORG_ROLES_V1`, product templates in domain code, the process catalog, the role-capability matrix, owner-review scripts, and inventory API without a stock UI. None of these become UI in this wave.
+
+Held for a later investigation, not changed here: issued-variant `confirmationValid`, historical formula provenance, mathematical explanation parentheses, constant units, approval trace inside a frozen quote, `FrozenResourceDemand` type, and the start of a QC attempt. Snapshots are not rewritten. Issued quotes are not recalculated with current rules.
+
+Scoped roles remain off unless `WORKOS_ORG_ROLES_V1` is explicitly on. Turning that flag on for a hosted organization needs a separate Owner GO. Synthetic tests may set it on an isolated database.
+
+## Previous status (2026-11-16)
+
+Last verified `main` on that date: `68a2ef9fbcff61946d4d0ce2187773b7262cbe45` (PR #135 merge, 2026-11-16). This block was current on that date. The 2026-11-28 block above replaces it. Integration is not Owner acceptance; acceptance is recorded per PR.
 
 ```text
 MAIN = 68a2ef9fbcff61946d4d0ce2187773b7262cbe45

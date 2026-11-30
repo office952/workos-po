@@ -89,9 +89,14 @@ export function resolveConfiguratorReadiness(input: {
   frozen?: boolean;
   /** A saved quote variant: the values and the confirmation are kept on the request. */
   saved?: boolean;
+  /** The saved variant was withdrawn on the server; it is consulted until resumed from the request. */
+  withdrawn?: boolean;
 }): ConfiguratorReadiness {
   if (!input.hasProduct) {
     return { tone: "blocked", title: "Produsul nu este ales", detail: "Alege produsul în cerere." };
+  }
+  if (input.saved && input.withdrawn) {
+    return { tone: "blocked", title: "Variantă retrasă", detail: "Se reia din cerere. Valorile nu se modifică aici." };
   }
   if (input.previewState === "error") {
     return { tone: "blocked", title: "Verificare indisponibilă", detail: "Serverul nu a evaluat valorile curente." };

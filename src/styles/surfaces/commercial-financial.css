@@ -163,7 +163,7 @@
 }
 
 .cfc-pva__figure small {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font: 400 12px/1.35 var(--font-sans);
 }
 

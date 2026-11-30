@@ -1,10 +1,43 @@
 # WorkOS UI/UX authority — current
 
-Status: **OWNER-ACCEPTED DESIGN WORKFLOW** (2026-10-31). Applies to `office952/workos-po`.
+Status: **OWNER-ACCEPTED DESIGN AUTHORITY** (2026-11-28). Applies to `office952/workos-po`. The 2026-10-31 workflow below stays as the historical Figma record.
 
-Owner decision and implementation journal: https://app.notion.com/p/40a8ea98e40f8165b7d7e7df523d805a
+Owner decision and implementation journal for the 2026-10-31 workflow: https://app.notion.com/p/40a8ea98e40f8165b7d7e7df523d805a
 
-This document supersedes the **Figma-not-required** decision of 2026-10-16 *only as to the active UI/UX design workflow*. It does not reinstate historical visual prescriptions or grant blanket approval to all existing design frames.
+## Design authority (Owner, 2026-11-28)
+
+```text
+1. OWNER = direction and business decisions
+2. CANONICAL_WORKOS = functional and technical truth
+   (engine, ProductDefinition, Product Aggregate, pricing, API, persistence,
+    permissions, tenancy, snapshots, execution, audit)
+3. PRECISION_STUDIO = visual and interaction reference for matured domains
+4. WORKOS_N = historical reference and the design instrument for future needs
+5. CANONICAL_RUNTIME = proof of the implementation
+PRECISION_STUDIO_BUSINESS_AUTHORITY = NO
+MATURED_SURFACE_FIGMA_RECONSTRUCTION_REQUIRED = NO
+FULL_VISUAL_TRANSFER = NOT_AUTHORIZED
+```
+
+Precision Studio baseline used for this decision: laboratory root `C:\Users\offic\workspace\workos-precision-studio`, reconciliation package `docs/product-intelligence/precision-studio/final-reconciliation/`, archive `exports/workos-final-reconciliation-review.zip`, SHA-256 `d30f304eed44195fd019f4b287b77c528b1fc43a9db8c146712170395f31ee5e`. The laboratory is not a Git repository. Its imported domain copy was recorded against canonical `d0ea8e9`.
+
+Canonical fonts stay `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono` and `@fontsource/geist-sans`. Laboratory font files are not copied. IBM Plex Sans Condensed and IBM Plex Serif are not added in the foundation wave.
+
+Direction recorded for the later visual waves, not implemented here:
+
+```text
+PRECISION_WORKSPACE = graphite frame
+DAY_SURFACES = light
+NIGHT_SURFACES = distinct
+ACTION_AND_SELECTION = petrol
+ORIENTATION = controlled brass
+DOMAIN_PERSONALITIES = distinct
+TECHNICAL_SECTIONS = professional 2D
+```
+
+A formula may depend on a setting without the numeric result changing for every proposed value. Later administrative copy must distinguish "depinde de", "va fi evaluat" and "rezultatul s-a modificat". The current catalog copy already says "Ce depinde de ea" and does not claim a guaranteed numeric change. No new evaluator is added in this wave.
+
+This document supersedes the **Figma-not-required** decision of 2026-10-16 *only as to the active UI/UX design workflow*, and the 2026-11-28 decision above supersedes the requirement to reconstruct an already matured Precision Studio surface in WorkOS-N. It does not reinstate historical visual prescriptions, delete Figma references, or grant blanket approval to all existing design frames.
 
 ## One active Figma design workspace
 
@@ -12,13 +45,14 @@ This document supersedes the **Figma-not-required** decision of 2026-10-16 *only
 ACTIVE_FIGMA_FILE = WorkOS-N
 ACTIVE_FIGMA_FILE_KEY = rM71g74Ph0mkAjAtWuLahy
 ACTIVE_FIGMA_URL = https://www.figma.com/design/rM71g74Ph0mkAjAtWuLahy/WorkOS-N
-DESIGN_FIRST_FOR_NEW_SIGNIFICANT_UIUX = YES
+DESIGN_FIRST_FOR_NEW_SIGNIFICANT_UIUX = FUTURE_EXPLORATION_ONLY
+MATURED_PRECISION_STUDIO_SURFACE = USE_PRECISION_STUDIO_REFERENCE
 NEW_FIGMA_FILE_BY_DEFAULT = NO
 NEW_FIGMA_PAGE_BY_DEFAULT = NO
 WORKING_DESIGN_IS_NOT_OWNER_ACCEPTED = YES
 ```
 
-WorkOS-N is the **single active file for designing and refining the WorkOS user experience**. Start with its existing pages, sections, components, frames and tokens. Prefer extending the relevant existing page or section; create a named scoped frame/state **within it** when genuinely needed. A new Figma page or another file is an exception requiring a separate, explicit Owner decision. Never overwrite accepted variants or historical comparisons merely to make room.
+WorkOS-N remains the Figma file for historical frames and for future exploration that Precision Studio has not already matured. Its pages, sections, components, frames and tokens stay in place. A new Figma page or another file is an exception requiring a separate, explicit Owner decision. Never overwrite accepted variants or historical comparisons merely to make room. A matured Precision Studio surface does not have to be redrawn here before a later visual wave.
 
 At the time of designation, WorkOS-N has pages for foundations, components, offers, the WorkOS client/request/offer/job family, interaction journeys and the client dossier. Their presence is *design evidence*, not automatic acceptance of every frame.
 
@@ -36,7 +70,7 @@ CURSOR = implementation in office952/workos-po after scoped Owner design approva
 OWNER = accepts specific design variants, implementation and merge separately
 ```
 
-ChatGPT and Cursor may inspect relevant existing Figma evidence read-only where authorized, but do **not** take over drawing or editing WorkOS-N by default, create competing Figma design files/pages, or silently substitute another design tool for Claude. If Claude cannot author the required design, report the dependency and request a specific Owner decision instead of changing who owns design creation. This role split applies on every new chat/Agent handoff and must be checked alongside the WorkOS-N active-file rule. Claude-authored concepts remain drafts until the Owner accepts the **specific** page/frame/behavior; Cursor implementation is never automatic approval of design.
+ChatGPT and Cursor may inspect relevant existing Figma evidence read-only where authorized, but do **not** take over drawing or editing WorkOS-N by default, create competing Figma design files/pages, or silently substitute another design tool for Claude. If Claude cannot author a future Figma frame that is actually required, report the dependency and request a specific Owner decision instead of changing who owns design creation. A surface already matured in Precision Studio does not need a new WorkOS-N frame before implementation; Owner acceptance of that reference is the design gate for it. This role split applies on every new chat/Agent handoff. Claude-authored concepts remain drafts until the Owner accepts the **specific** page/frame/behavior; Cursor implementation is never automatic approval of design.
 
 ## Design acceptance is explicit and scoped
 

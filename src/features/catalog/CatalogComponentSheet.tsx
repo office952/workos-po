@@ -11,6 +11,7 @@ import { fetchFormulas } from "../../api/formulas";
 import { invalidateResources } from "../../data/resourceCache";
 import { resourceKeys } from "../../data/resourceKeys";
 import { useResource } from "../../data/useResource";
+import { ConstructivePlate } from "../../components/ConstructivePlate";
 import { CatalogLink } from "./CatalogLink";
 import { catalogAdminHref, type CatalogSelection } from "./catalogSelection";
 import { CatalogInspectorPanel } from "./CatalogInspectorPanel";
@@ -23,7 +24,7 @@ import {
   type CatalogInspectorFormulaRead,
   type CatalogInspectorSession,
 } from "./catalogPropertyInspector";
-import { componentIndexLabel, matchesFolded, type CatalogStructureRow } from "./catalogStructure";
+import { catalogBackViews, componentIndexLabel, matchesFolded, type CatalogStructureRow } from "./catalogStructure";
 
 type CatalogComponentSheetProps = {
   product: CatalogWorkspaceProduct;
@@ -297,6 +298,14 @@ export function CatalogComponentSheet({
               ) : null}
             </p>
           </header>
+          <ConstructivePlate
+            variant="sheet"
+            items={rows.map((item) => ({ id: item.component.id, label: item.component.label, n: item.index, note: item.component.identity ?? null }))}
+            selectedId={component.id}
+            onSelect={(id) => onNavigate({ productCode: product.code, componentId: id, tab: "constructie" })}
+            cartouche={[["Scară", "fără scară"], ["Sursă", "definiția din catalog"]]}
+            backViews={catalogBackViews(product)}
+          />
           <div className="catv2-sheet__body">
             <div className="catv2-sheet__main">
               {empty ? <p className="catv2-empty">Această componentă nu are proprietăți fixe, setări, formule sau resurse proprii.</p> : null}

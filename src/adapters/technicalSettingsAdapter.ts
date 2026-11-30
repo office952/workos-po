@@ -42,6 +42,11 @@ function numberDraft(value: number | null): string {
   return value === null ? "" : String(value);
 }
 
+/** The server names units by code; the operator reads the symbol. */
+function unitLabel(unit: string | null): string {
+  return unit === "percent" ? "%" : unit ?? "";
+}
+
 export function presentTechnicalSettingsAdmin(
   payload: unknown,
 ): TechnicalSettingsAdminTransport | null {
@@ -63,7 +68,7 @@ export function presentTechnicalSettingsAdmin(
             label: asString(row.label) ?? row.settingId,
             description: asString(row.description) ?? "",
             value: numberDraft(asNumber(row.value)),
-            unit: asString(row.unit) ?? "",
+            unit: unitLabel(asString(row.unit)),
             source: asString(row.source),
             sourceLabel: asString(row.sourceLabel),
             version: asNumber(row.version),
@@ -90,7 +95,7 @@ export function presentTechnicalSettingsAdmin(
             source: asString(row.source) ?? "",
             sourceLabel: asString(row.sourceLabel) ?? "",
             value: asNumber(row.value),
-            unit: asString(row.unit) ?? "",
+            unit: unitLabel(asString(row.unit)),
             createdAt: asString(row.createdAt),
             effectiveFrom: asString(row.effectiveFrom),
           },

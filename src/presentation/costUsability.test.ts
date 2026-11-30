@@ -67,11 +67,11 @@ describe("cost usability presentation", () => {
       sourceLabel: null,
     });
     expect(presentCostVerification(missing)).toBe("missing");
-    expect(costVerificationLabel("missing")).toBe("Cost lipsa");
-    expect(costRowAmountContext(missing, true)).toBe("Cost lipsa");
+    expect(costVerificationLabel("missing")).toBe("Cost lipsă");
+    expect(costRowAmountContext(missing, true)).toBe("Cost lipsă");
     expect(costRowAmountContext(missing, true)).not.toContain("0");
     expect(costRowDetail(missing)).toBe("Material");
-    expect(costRowDetail(missing)).not.toContain("Cost lipsa");
+    expect(costRowDetail(missing)).not.toContain("Cost lipsă");
     expect(costRowDetail(row({}), false)).toBe("Material");
     expect(costRowDetail(row({}), false)).not.toContain("Confirmat");
     expect(parseCostAmountDraft("")).toEqual({ ok: false });

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AtelierPage } from "./AtelierPage";
@@ -375,6 +375,8 @@ describe("AtelierPage", () => {
     expect(screen.queryByText(/urmează/)).not.toBeInTheDocument();
     expect(screen.getByText("Router 1")).toBeInTheDocument();
     expect(screen.getByText("Necesită alocare: Debitare CNC")).toBeInTheDocument();
+    const providerLane = screen.getByRole("region", { name: /Necesită alocare utilaj/ });
+    expect(within(providerLane).getByText(/Până ieși din ea, și operațiile cu un singur utilaj eligibil apar aici/)).toBeInTheDocument();
     expect(screen.getByText("Așteaptă: Debitare foaie CNC")).toBeInTheDocument();
     expect(screen.getByText("Modul LED nu este confirmat disponibil.")).toBeInTheDocument();
     expect(screen.getAllByText("Deschide operația").length).toBeGreaterThan(0);

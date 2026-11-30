@@ -17,7 +17,7 @@ function jsonResponse(body: unknown) {
   });
 }
 
-function stubOperatingFetch(offerMode: string | null = "SERVICE_DISABLED") {
+function stubOperatingFetch(offerMode: string | null = "SERVICE_DISABLED", role = "owner", capabilities?: readonly string[]) {
   return vi.fn((input: RequestInfo) => {
     const url = String(input);
     if (url.includes("/api/cloud/session")) {
@@ -28,7 +28,8 @@ function stubOperatingFetch(offerMode: string | null = "SERVICE_DISABLED") {
           organizationId: "org:a",
           displayName: "Atelier Alpha",
           slug: "alpha",
-          role: "owner",
+          role,
+          ...(capabilities ? { capabilities } : {}),
         },
         memberships: [],
       });
@@ -95,11 +96,19 @@ describe("AdminHomePage", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Administrare" })).toBeInTheDocument();
     const map = screen.getByRole("navigation", { name: "Domeniile administrării" });
-    for (const domain of ["Firma", "Ce oferi", "Cum calculezi", "Echipa și atelierul", "Execuția", "Accesul"]) {
+    for (const domain of ["Firma", "Ce oferi", "Cum calculezi", "Echipa și atelierul", "Cum funcționează firma"]) {
       expect(within(map).getByRole("heading", { name: domain })).toBeInTheDocument();
     }
     expect(within(map).getAllByRole("link")).toHaveLength(14);
-    expect(await within(map).findAllByText("Dezactivat explicit")).not.toHaveLength(0);
+    // A policy the organization never chose is the platform default, not an explicit decision.
+    const materials = within(map).getByRole("link", { name: /^Materiale execuție/ });
+    expect(await within(materials).findByText("Oprit · valoarea implicită")).toBeInTheDocument();
+    expect(map).not.toHaveTextContent("Dezactivat explicit");
+    // The owner changes the destinations here; Catalog is its own workspace.
+    expect(within(materials).getByText("Modifici aici")).toBeInTheDocument();
+    expect(within(within(map).getByRole("link", { name: /^Catalog/ })).getByText("Spațiu de lucru separat")).toBeInTheDocument();
+    // The company is the first thing on the map.
+    expect(screen.getByRole("region", { name: "Atelier Alpha" })).toBeInTheDocument();
     expect(screen.queryByText("Organizație nouă")).not.toBeInTheDocument();
     expect(screen.queryByText("Pregătit")).not.toBeInTheDocument();
     // One product is offered and every read succeeded: nothing asks for attention.
@@ -128,7 +137,46 @@ describe("AdminHomePage", () => {
     );
 
     const services = await screen.findByRole("link", { name: /^Servicii operaționale/ });
-    expect(await within(services).findByText("Nu este setat")).toBeInTheDocument();
-    expect(services).not.toHaveTextContent("Dezactivat explicit");
+    expect(await within(services).findByText("Montaj: nicio alegere salvată · nu se oferă")).toBeInTheDocument();
+    expect(services).not.toHaveTextContent("Dezactivat");
+  });
+
+  it("tells a non-owner what is only consulted and what the role cannot open, without reading owner-only policies", async () => {
+    const fetchMock = stubOperatingFetch("SERVICE_DISABLED", "member");
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <CloudSessionProvider>
+        <AdminHomePage />
+      </CloudSessionProvider>,
+    );
+
+    const map = await screen.findByRole("navigation", { name: "Domeniile administrării" });
+    const people = within(map).getByRole("link", { name: /^Oameni/ });
+    expect(await within(people).findByText("Doar consultare")).toBeInTheDocument();
+    const commercial = within(map).getByRole("link", { name: /^Valori comerciale/ });
+    expect(within(commercial).getByText("Indisponibil pentru rolul tău")).toBeInTheDocument();
+    expect(map).not.toHaveTextContent("Modifici aici");
+    const urls = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(urls.some((url) => url.includes("/api/admin/commercial-policy"))).toBe(false);
+    expect(urls.some((url) => url.includes("/api/admin/offering-policy"))).toBe(false);
+  });
+
+  it("marks company data unavailable for a role that can open settings but not read seller data", async () => {
+    const fetchMock = stubOperatingFetch("SERVICE_DISABLED", "production", ["org.settings.read", "resources.read", "jobs.read"]);
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <CloudSessionProvider>
+        <AdminHomePage />
+      </CloudSessionProvider>,
+    );
+
+    const map = await screen.findByRole("navigation", { name: "Domeniile administrării" });
+    const company = within(map).getByRole("link", { name: /^Date firmă/ });
+    expect(await within(company).findByText("Indisponibil pentru rolul tău")).toBeInTheDocument();
+    expect(within(within(map).getByRole("link", { name: /^Oameni/ })).getByText("Doar consultare")).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(urls.some((url) => url.includes("/api/seller"))).toBe(false);
   });
 });

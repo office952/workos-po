@@ -1,8 +1,9 @@
 import type { CatalogComponentLink, CatalogWorkspaceProduct } from "../../adapters/catalogCapabilitiesAdapter";
 import type { ProductSystemProduct } from "../../adapters/productSystemAdapter";
+import { ConstructivePlate } from "../../components/ConstructivePlate";
 import { CatalogLink } from "./CatalogLink";
 import type { CatalogSelection } from "./catalogSelection";
-import { componentCountsText, componentIndexLabel, structureTotalsText, type CatalogStructureRow } from "./catalogStructure";
+import { catalogBackViews, componentCountsText, componentIndexLabel, structureTotalsText, type CatalogStructureRow } from "./catalogStructure";
 
 type CatalogStructureOverviewProps = {
   product: CatalogWorkspaceProduct;
@@ -70,6 +71,13 @@ export function CatalogStructureOverview({ product, definition, rows, canEditEna
         <h2 id="catalog-structure-heading" className="catv2-h2">Structura produsului</h2>
         {definition?.description ? <p className="catv2-lead">{definition.description}</p> : null}
       </header>
+      <ConstructivePlate
+        variant="sheet"
+        items={rows.map((row) => ({ id: row.component.id, label: row.component.label, n: row.index, note: row.component.identity ?? null }))}
+        onSelect={(id) => onNavigate({ productCode: product.code, componentId: id, tab: "constructie" })}
+        cartouche={[["Scară", "fără scară"], ["Sursă", "definiția din catalog"]]}
+        backViews={catalogBackViews(product)}
+      />
       {unknownComponent ? (
         <p className="catv2-notice" role="status">Componenta indicată nu face parte din acest produs. Alege o componentă din listă.</p>
       ) : null}

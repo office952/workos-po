@@ -37,7 +37,8 @@ export function OperationalServicesAdminPage() {
   const [draftMode, setDraftMode] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "pending" | "success" | "error">("idle");
   const [saveError, setSaveError] = useState<ReactNode>(null);
-  const currentMode = installation?.offerMode ?? "SERVICE_DISABLED";
+  // No saved choice is its own state: nothing is preselected, so „Dezactivat” can be confirmed too.
+  const currentMode = installation?.offerMode ?? "";
   const selectedMode = draftMode ?? currentMode;
   const canEdit = Boolean(model?.canWrite && installation?.selectable);
   const dirty = canEdit && draftMode !== null && draftMode !== currentMode;
@@ -57,7 +58,7 @@ export function OperationalServicesAdminPage() {
     setSaveError(null);
     try {
       const presented = presentOperationalServices(
-        await patchOperationalService(installation.capabilityId, selectedMode || "SERVICE_DISABLED"),
+        await patchOperationalService(installation.capabilityId, selectedMode),
       );
       if (!presented) {
         // R1 · F8: an unreadable answer is not a success; the choice stays to retry or check.
@@ -65,7 +66,8 @@ export function OperationalServicesAdminPage() {
         setSaveError("Serverul a răspuns, dar răspunsul nu poate fi citit. Alegerea ta a rămas; reîncarcă pagina pentru a vedea modul activ.");
         return false;
       }
-      writeResource(resourceKeys.operationalServicesAdmin(), presented);
+      // The save answer carries no `canWrite`; an accepted write keeps the right the page read.
+      writeResource(resourceKeys.operationalServicesAdmin(), { ...presented, canWrite: model?.canWrite ?? presented.canWrite });
       setDraftMode(null);
       setSaveState("success");
       return true;
@@ -106,7 +108,7 @@ export function OperationalServicesAdminPage() {
         dirty ? (
           <AdminChangeBar
             title="Modificare nesalvată · Montaj la locație"
-            detail={`Mod: ${installation?.offerModeLabel ?? "Neconfigurat"} → ${selectedLabel}`}
+            detail={`Mod: ${installation?.offerMode ? installation.offerModeLabel : "nicio alegere salvată"} → ${selectedLabel}`}
             saveLabel="Salvează modul"
             pending={pending}
             onDiscard={discard}
@@ -146,7 +148,11 @@ export function OperationalServicesAdminPage() {
           ) : null}
           <AdminSection
             title="Montaj la locație"
-            description={`Mod curent: ${installation.offerModeLabel}`}
+            description={
+              installation.offerMode
+                ? `Mod curent: ${installation.offerModeLabel}`
+                : "Nicio alegere salvată încă. Până alegi un mod, montajul nu se oferă la lucrările noi."
+            }
           >
             {canEdit ? (
               <AdminPolicyOptions

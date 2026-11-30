@@ -6,8 +6,10 @@ import {
   scopeExecutionPlanView,
   scopeOrderSnapshot,
   scopeQuoteSnapshot,
+  scopeRequestDetailProjection,
   scopeSiteInstallationOperatorView,
 } from "./financialAccess.js";
+import type { RequestDetailProjection } from "../requests/overview.js";
 import { projectCommercialPrice } from "./price.js";
 import type { OrderSnapshot } from "./orderSnapshot.js";
 import type { QuoteSnapshot } from "./quoteSnapshot.js";
@@ -65,6 +67,61 @@ describe("financial access", () => {
 
   it("returns no commercial payload for workshop", () => {
     expect(scopeCommercialPrice(price, "workshop")).toBeUndefined();
+  });
+
+  it("strips issued prices and commercial reasons from a workshop request detail", () => {
+    const detail = {
+      commercial: {
+        state: "OPEN",
+        stateLabel: "Deschisă",
+        revision: 1,
+        closedAt: null,
+        closedBy: null,
+        closeReason: "prag intern 20",
+        reopenedAt: null,
+        reopenedBy: null,
+        reopenReason: null,
+        offers: [],
+        availableActions: [],
+        blockingReasons: [],
+        outstandingAcceptedWithoutOrder: [],
+        unresolvedQuoteSnapshotIds: [],
+        canClose: false,
+        canReopen: false,
+        canSaveDecisions: false,
+        canCreateQuote: false,
+        timeline: [
+          {
+            eventId: "evt:1",
+            eventKind: "OFFER_DISPOSITION",
+            eventKindLabel: "Decizie pe ofertă",
+            quoteSnapshotId: "q1",
+            disposition: "DECLINED_BY_CUSTOMER",
+            dispositionLabel: "Refuzată",
+            reason: "sub pragul de 20%",
+            occurredAt: "2026-11-01T00:00:00.000Z",
+            actor: { displayName: "Owner", role: "OWNER", roleLabel: "Proprietar", accountId: "acc:1" },
+            operationId: "op:1",
+            correlationId: "cor:1",
+          },
+        ],
+      },
+      installationScope: null,
+      linkedOffers: [{ quoteSnapshotId: "q1", grossDisplay: "726,00", currency: "EUR" }],
+    } as unknown as RequestDetailProjection;
+
+    const workshop = scopeRequestDetailProjection(detail, "workshop");
+    expect(workshop.linkedOffers[0]).not.toHaveProperty("grossDisplay");
+    expect(JSON.stringify(workshop)).not.toMatch(/726,00|prag/);
+    expect(workshop.commercial?.state).toBe("OPEN");
+
+    const owner = scopeRequestDetailProjection(detail, "owner");
+    expect(owner.linkedOffers[0]?.grossDisplay).toBe("726,00");
+    expect(owner.commercial?.timeline[0]?.reason).toBe("sub pragul de 20%");
+
+    const commercial = scopeRequestDetailProjection(detail, "commercial");
+    expect(commercial.linkedOffers[0]?.grossDisplay).toBe("726,00");
+    expect(commercial.commercial?.timeline[0]?.reason).toBe("sub pragul de 20%");
   });
 
   it("scopes an incomplete stored quote without throwing", () => {

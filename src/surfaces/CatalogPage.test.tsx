@@ -587,8 +587,8 @@ describe("Catalog · structura produsului", () => {
     expect(screen.queryByText(/suprafața confirmată/)).not.toBeInTheDocument();
     expect(screen.getAllByLabelText("Nicio legătură declarată")).toHaveLength(2);
     await userEvent.click(screen.getByRole("link", { name: "Cadru intern" }));
-    expect(screen.getByRole("rowheader", { name: "Joc de montaj cadru" })).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
+    const clearance = screen.getByRole("rowheader", { name: "Joc de montaj cadru" }).closest("tr")!;
+    expect(within(clearance).getByText("2")).toBeInTheDocument();
     expect(screen.getByText("Profil cadru oțel")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Formule/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /iluminare/i })).not.toBeInTheDocument();

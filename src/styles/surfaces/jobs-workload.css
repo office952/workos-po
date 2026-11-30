@@ -17,7 +17,10 @@
 .jobs-workload__identity, .jobs-workload__operation { min-width: 0; overflow-wrap: anywhere; }
 .jobs-workload__identity > a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text-primary); font-weight: 600; text-underline-offset: 4px; }
 .jobs-workload__row p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--color-text-secondary); }
-.jobs-workload__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 8px 16px; }
+.jobs-workload__intro p + p { margin-top: 4px; font-size: 13px; }
+.jobs-workload__row p.jobs-workload__condition { color: var(--color-text-primary); }
+.jobs-workload__row p.jobs-workload__condition[data-waiting] { color: var(--color-text-secondary); }
+.jobs-workload__row p.jobs-workload__condition[data-attention] { font-weight: 600; color: var(--color-text-primary); }.jobs-workload__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 8px 16px; }
 .jobs-workload__open, .jobs-workload__estimate { display: inline-flex; align-items: center; min-height: 44px; font: 500 13px/1.4 var(--font-sans); }
 .jobs-workload__open { color: var(--color-text-primary); text-underline-offset: 4px; }
 .jobs-workload__estimate { padding: 8px 12px; background: var(--color-surface); color: var(--color-text-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-control); cursor: pointer; }

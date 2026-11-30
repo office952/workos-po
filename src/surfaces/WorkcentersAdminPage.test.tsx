@@ -200,7 +200,8 @@ describe("WorkcentersAdminPage", () => {
 
     await user.selectOptions(screen.getByLabelText("Capabilitate utilaj"), "CNC_ROUTING");
     await user.click(screen.getByRole("button", { name: "Atribuie capabilitatea" }));
-    expect(await screen.findByText(/Debitare CNC: Acoperită/)).toBeInTheDocument();
+    const covered = await screen.findByRole("list", { name: "Capabilități acoperite" });
+    expect(within(covered).getByRole("listitem")).toHaveTextContent(/Debitare CNC\s*Acoperită/);
     expect(screen.queryByText("wc:zone-cnc")).not.toBeInTheDocument();
     expect(screen.queryByText("mch:router")).not.toBeInTheDocument();
   });
@@ -244,7 +245,8 @@ describe("WorkcentersAdminPage", () => {
     const assignButtons = screen.getAllByRole("button", { name: "Atribuie capabilitatea" });
     const machineAssign = assignButtons[assignButtons.length - 1];
     expect(machineAssign).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Retrage capabilitatea" })).toBeEnabled();
+    // Each withdrawal names its capability (several can sit side by side).
+    expect(screen.getByRole("button", { name: /^Retrage capabilitatea / })).toBeEnabled();
 
     await user.selectOptions(machineCapability, "PROFILE_FORMING");
     await user.click(machineAssign);

@@ -265,9 +265,10 @@ export function AppShell(props: AppShellProps) {
   // V1: the navigation reflects server-owned capabilities; it does not grant anything.
   const groups = visibleNavGroups(capabilities);
   const homeCurrent = path === "/" || path === "";
+  const domain = groups.find((group) => group.items.some((item) => navItemCurrent(path, item.href)))?.id ?? "home";
 
   return (
-    <div className="app-shell" data-nav-mode={navMode}>
+    <div className="app-shell" data-nav-mode={navMode} data-domain={domain}>
       <SkipLink />
       <header className="app-shell__bar app-shell__bar--band">
         <div className="app-shell__band">

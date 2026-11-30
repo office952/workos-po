@@ -415,7 +415,7 @@ export function ResourcesAdminPage() {
                     </div>
                   ) : null}
                   {verification === "missing" && !canEdit ? (
-                    <InlineAlert tone="pending" title="Cost lipsa">
+                    <InlineAlert tone="pending" title="Cost lipsă">
                       Acest tarif nu există. Nu este zero.
                     </InlineAlert>
                   ) : null}

@@ -31,7 +31,7 @@ import {
   QuoteVariantOwnerDecision,
   QuoteVariantSaveLine,
 } from "../configuration/QuoteVariantStatus";
-import { VARIANT_AUTOSAVE_DEBOUNCE_MS, useQuoteVariant } from "../configuration/useQuoteVariant";
+import { VARIANT_AUTOSAVE_DEBOUNCE_MS, quoteVariantClosed, useQuoteVariant } from "../configuration/useQuoteVariant";
 import { presentJournal } from "../adapters/quoteVariantAdapter";
 import { fetchRequestJournal } from "../api/quoteVariants";
 import { requestJournalKey, useRequestVariants } from "./requests/requestVariantsData";
@@ -73,6 +73,7 @@ import { CostCompletenessIssues } from "../presentation/costCompleteness";
 import { presentCostLine, selectLineByResource } from "../presentation/costLine";
 import { RateAcknowledgementNotice } from "../presentation/rateAcknowledgement";
 import { ALUMINIUM_RETURN_PROFILE_RESOURCE_ID } from "../reference/lettersProduct";
+import { loadRequestDetail } from "../data/routeLoaders";
 import { assemblyHref, configuratorVariantHref, requestProductHref, requestHref, quoteHref } from "../routing/appRoute";
 import { configuratorReturnHref } from "../routing/configuratorReturn";
 import {
@@ -313,6 +314,9 @@ export function ConfiguratorPage({
   const [frozenResultKey, setFrozenResultKey] = useState<string | null>(null);
   const seller = useResource(resourceKeys.seller(), loadSellerConfigured);
   const sellerConfigured = seller.status === "success" ? seller.data : null;
+  // A deep link has no session labels: the header names the client and request from the server read.
+  const requestContext = useResource(requestId ? resourceKeys.request(requestId) : null, () => loadRequestDetail(requestId ?? ""));
+  const serverRequest = requestContext.data && requestContext.data.customerId === customerId ? requestContext.data : null;
   const [lastQuote, setLastQuote] = useState<FrozenQuoteRef | null>(() =>
     lastQuoteOwnedByContext(stored.lastQuote, context),
   );
@@ -350,7 +354,8 @@ export function ConfiguratorPage({
       if (value !== null && value !== undefined) seeded[key] = String(value);
     }
     const differs = Object.keys({ ...seeded, ...drafts }).some((key) => (drafts[key] ?? "") !== (seeded[key] ?? ""));
-    if (hadOwnedDrafts && differs) {
+    // An issued or withdrawn variant is consulted as the server keeps it; a local copy is not offered.
+    if (hadOwnedDrafts && differs && !quoteVariantClosed(variantWork.variant)) {
       // Keep the local copy on screen, but do not autosave it over the server copy until the
       // person chooses. Autosaving here would destroy the saved variant before they decide.
       setDraftRecovery(true);
@@ -440,17 +445,17 @@ export function ConfiguratorPage({
   }
 
   useEffect(() => {
-    if (!variantId || !variantSeeded || !userEditedRef.current || variantWork.conflict || draftRecovery) return;
+    if (!variantId || !variantSeeded || variantWork.closed || !userEditedRef.current || variantWork.conflict || draftRecovery) return;
     const handle = window.setTimeout(() => {
       void flushVariantSave();
     }, VARIANT_AUTOSAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(handle);
     // The effect follows the typed values; the save function reads the latest ones itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftKey, variantId, variantSeeded, variantSaveAttempt, variantWork.conflict, draftRecovery]);
+  }, [draftKey, variantId, variantSeeded, variantWork.closed, variantSaveAttempt, variantWork.conflict, draftRecovery]);
 
   useEffect(() => {
-    if (!variantId || !variantSeeded || !confirmation?.manualProductPriceAuthorized) return;
+    if (!variantId || !variantSeeded || variantWork.closed || !confirmation?.manualProductPriceAuthorized) return;
     const net = parsedManualNet();
     if (net === null || net === variantWork.variant?.netPrice) return;
     const handle = window.setTimeout(() => {
@@ -460,17 +465,17 @@ export function ConfiguratorPage({
     }, VARIANT_AUTOSAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manualNetDraft, variantId, variantSeeded, confirmation?.manualProductPriceAuthorized]);
+  }, [manualNetDraft, variantId, variantSeeded, variantWork.closed, confirmation?.manualProductPriceAuthorized]);
 
   useEffect(() => {
-    if (!variantId || !variantSeeded) return;
+    if (!variantId || !variantSeeded || variantWork.closed) return;
     if ((notesDraft.trim() || null) === (variantWork.variant?.notes ?? null)) return;
     const handle = window.setTimeout(() => {
       void variantWork.saveNotes(notesDraft.trim() === "" ? null : notesDraft.trim());
     }, VARIANT_AUTOSAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notesDraft, variantId, variantSeeded]);
+  }, [notesDraft, variantId, variantSeeded, variantWork.closed]);
 
   useEffect(() => {
     if (!productCode || (assemblyId && memberRole && !seedApplied) || (variantId && !variantSeeded)) {
@@ -557,6 +562,7 @@ export function ConfiguratorPage({
   }
 
   function updateField(fieldId: string, value: string): void {
+    if (variantId && variantWork.closed) return;
     userEditedRef.current = true;
     if (variantId) setUnsavedEdits(true);
     invalidateStaleCommercialDraft();
@@ -565,7 +571,7 @@ export function ConfiguratorPage({
 
   /** `reread`: read back a variant that is already confirmed, without writing anything. */
   async function confirm(options: { reread?: boolean } = {}): Promise<void> {
-    if (!preview?.reviewId || !activeProduct) {
+    if (!preview?.reviewId || !activeProduct || (variantId && variantWork.closed)) {
       return;
     }
     const fromTechnicalReview = workArea === "review";
@@ -872,8 +878,11 @@ export function ConfiguratorPage({
   const sections = preview ? buildWorkbenchSections(preview) : [];
   const missingEntries = preview ? workbenchMissingEntries(sections, preview.missing) : [];
   const completion = preview ? workbenchCompletion(sections, preview.missing, drafts) : null;
-  const confirmed = Boolean(confirmation) && !confirmPending;
-  const frozen = Boolean(visibleLastQuote && frozenResultKey !== null && frozenResultKey === currentCommercialResultKey());
+  const variantClosed = Boolean(variantId && variantWork.closed);
+  const variantIssued = Boolean(variantId && variantWork.variant?.quoteSnapshotId);
+  // An issued variant is confirmed and frozen on the server, whatever this tab did.
+  const confirmed = (Boolean(confirmation) && !confirmPending) || variantIssued;
+  const frozen = variantIssued || Boolean(visibleLastQuote && frozenResultKey !== null && frozenResultKey === currentCommercialResultKey());
   const workState = resolveConfiguratorWorkState({ evaluated: previewState === "ready", confirmed, frozen });
   const readiness = resolveConfiguratorReadiness({
     hasProduct: Boolean(productCode),
@@ -884,9 +893,18 @@ export function ConfiguratorPage({
     confirmed,
     frozen,
     saved: Boolean(variantId),
+    withdrawn: variantClosed && !variantIssued,
   });
   const backHref = requestId ? requestHref(requestId) : "/cereri";
   const backLabel = requestId ? "Înapoi la cerere" : "Înapoi la cereri";
+  const closedNote = variantIssued
+    ? "Valorile din oferta emisă. Nu se mai modifică; o schimbare pornește o variantă nouă din cerere."
+    : variantClosed
+      ? "Varianta este retrasă. Valorile rămân de consultat; o reiei din cerere."
+      : undefined;
+  const closedVariantQuote = variantIssued && variantWork.variant?.quoteSnapshotId
+    ? quoteHref(variantWork.variant.productCode, variantWork.variant.quoteSnapshotId)
+    : null;
   const stateNote = assemblyId
     ? workState === "CONFIRMED_CONFIGURATION" ? "Confirmarea a salvat această parte în ansamblu. Oferta comună se îngheață din ansamblu." : null
     : variantId
@@ -952,8 +970,8 @@ export function ConfiguratorPage({
       title={preview?.product.label ?? "Configurator"}
       lead=""
       meta={presentContextMeta([
-        labelsMatchingContext(stored, context).customerLabel,
-        labelsMatchingContext(stored, context).requestLabel,
+        serverRequest?.customerDisplayName ?? labelsMatchingContext(stored, context).customerLabel,
+        (serverRequest && (serverRequest.reference || serverRequest.title)) || labelsMatchingContext(stored, context).requestLabel,
         assemblyMemberContextLabel(memberRole),
       ])}
     >
@@ -1069,12 +1087,17 @@ export function ConfiguratorPage({
               if (requestId) invalidateAfterRequestDetailChange(requestId);
             }}
           />
-          {variantWork.variant?.quoteSnapshotId ? (
+          {closedVariantQuote ? (
             <InlineAlert tone="blocked" title="Ofertă emisă">
               Oferta acestei variante a fost emisă și nu se mai modifică. Pentru o schimbare, pornește o variantă nouă din cerere.{" "}
-              <a className="text-link" href={quoteHref(variantWork.variant.productCode, variantWork.variant.quoteSnapshotId)}>
+              <a className="text-link" href={closedVariantQuote}>
                 Deschide oferta
               </a>
+            </InlineAlert>
+          ) : variantClosed ? (
+            <InlineAlert tone="blocked" title="Variantă retrasă">
+              Varianta nu mai este propusă clientului. Valorile rămân de consultat și nu se modifică aici.{" "}
+              <a className="text-link" href={backHref}>Reia varianta din cerere</a>
             </InlineAlert>
           ) : null}
         </>
@@ -1122,7 +1145,7 @@ export function ConfiguratorPage({
         {workArea === "configuration" ? previewRecoveryAlert() : null}
         {preview ? (
           <>
-            {productCode ? (
+            {productCode && !variantClosed ? (
               <ConfiguratorPresetBar
                 productCode={productCode}
                 drafts={drafts}
@@ -1140,6 +1163,7 @@ export function ConfiguratorPage({
             preview={preview}
             drafts={drafts}
             onChange={updateField}
+            readOnly={variantClosed}
             technicalState={
               previewState === "ready" ? "current" : previewState === "pending" ? "pending" : "unavailable"
             }
@@ -1153,7 +1177,9 @@ export function ConfiguratorPage({
             adminReturnHref={adminReturnHref}
             footnote={
               <p className="configuration-persistence" data-testid="configuration-persistence">
-                {variantId
+                {closedNote
+                  ? closedNote
+                  : variantId
                   ? "Valorile se salvează pe cerere pe măsură ce le completezi. Confirmarea și oferta rămân gesturi separate."
                   : assemblyId
                   ? "Modificări locale, în această filă. Confirmarea salvează partea în ansamblu; oferta comună apare numai după înghețare."
@@ -1168,7 +1194,7 @@ export function ConfiguratorPage({
       </section>
       <section id="configuration-area-review" role="tabpanel" aria-labelledby="configuration-tab-review" hidden={workArea !== "review"}>
         {workArea === "review" ? previewRecoveryAlert() : null}
-        {preview ? <ConfigurationReview preview={preview} drafts={drafts} technicalState={previewState === "ready" ? "current" : previewState === "pending" ? "pending" : "unavailable"} adminReturnHref={adminReturnHref} onEdit={(fieldId) => {
+        {preview ? <ConfigurationReview preview={preview} drafts={drafts} technicalState={previewState === "ready" ? "current" : previewState === "pending" ? "pending" : "unavailable"} adminReturnHref={adminReturnHref} lockedNote={closedNote} onEdit={variantClosed ? undefined : (fieldId) => {
           setWorkArea("configuration");
           window.requestAnimationFrame(() => sectionsHandle.current?.focusField(fieldId));
         }} /> : <p>Rezumatul apare după citirea configurației produsului.</p>}
@@ -1238,7 +1264,16 @@ export function ConfiguratorPage({
         {confirmError ? <InlineAlert tone="error" title="Confirmarea a eșuat">{confirmError}</InlineAlert> : null}
         <div className="configuration-commercial__grid">
         <SurfacePanel title="Cum stabilești prețul acestei oferte" label="Preț">
-          {!confirmation && showConfirmedMember ? (
+          {variantClosed ? (
+            <div className="stack" data-testid="closed-variant-price">
+              <p>{closedNote}</p>
+              {variantWork.variant?.priceVisible && variantWork.variant.netPrice !== null && variantWork.variant.currency ? (
+                <p><strong>Preț net: {formatMoney(variantWork.variant.netPrice, variantWork.variant.currency)}</strong></p>
+              ) : null}
+              {variantWork.variant?.notes ? <p>Observații: {variantWork.variant.notes}</p> : null}
+              {closedVariantQuote ? <a className="text-link" href={closedVariantQuote}>Deschide oferta emisă</a> : <a className="text-link" href={backHref}>{backLabel}</a>}
+            </div>
+          ) : !confirmation && showConfirmedMember ? (
             <div className="stack">
               <p>Prețul acestei părți este cel din ultima confirmare acceptată în ansamblu. Consultarea nu modifică ansamblul.</p>
               {!memberConsultOnly ? (
@@ -1512,11 +1547,13 @@ export function ConfiguratorPage({
       </div>
       </div>
       </section>
-      <ConfiguratorStateBar state={workState} assembly={Boolean(assemblyId)} saved={Boolean(variantId)} note={stateNote}>
+      <ConfiguratorStateBar state={workState} assembly={Boolean(assemblyId)} saved={Boolean(variantId) && variantWork.saveState !== "failed" && variantWork.saveState !== "conflict"} note={stateNote}>
         <a className="hit configuration-state-bar__back" href={backHref}>
           <span className="button button--ghost">{backLabel}</span>
         </a>
-        {workArea === "configuration" ? (
+        {closedVariantQuote ? (
+          <a className="hit" href={closedVariantQuote}><span className="button button--primary">Deschide oferta</span></a>
+        ) : variantClosed ? null : workArea === "configuration" ? (
           <Button disabled={!preview || previewState !== "ready" || confirmPending} onClick={() => setWorkArea("review")}>
             Verifică configurația
           </Button>

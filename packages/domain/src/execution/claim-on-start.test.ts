@@ -291,4 +291,47 @@ describe("claimAndStartExecutionTask", () => {
     expect(projected?.canClaimStart).toBe(true);
     expect(projected?.operatorRelation).toBe("can_claim");
   });
+
+  it("withholds start and names active work elsewhere when the operator is already participating", () => {
+    const setup = cncPeople();
+    const record = planned();
+    const task = backCnc(record);
+    const withProvider = assignProviderToTask(record, task.taskId, MCH_CNC_4020_ID);
+    expect(withProvider.ok).toBe(true);
+    if (!withProvider.ok) {
+      return;
+    }
+    const view = projectExecutionPlanView(
+      withProvider.record,
+      setup.people,
+      null,
+      setup.eligibility,
+      setup.florin.personId,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "task:other-plan",
+    );
+    const projected = view.tasks.find((item) => item.taskId === task.taskId);
+    expect(projected?.canClaimStart).toBe(false);
+    expect(projected?.canStart).toBe(false);
+    expect(projected?.startBlockReason).toBe("active_work_elsewhere");
+    expect(projected?.operatorRelation).not.toBe("can_claim");
+    const own = projectExecutionPlanView(
+      withProvider.record,
+      setup.people,
+      null,
+      setup.eligibility,
+      setup.florin.personId,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      task.taskId,
+    );
+    const continued = own.tasks.find((item) => item.taskId === task.taskId);
+    expect(continued?.canClaimStart).toBe(true);
+    expect(continued?.startBlockReason).not.toBe("active_work_elsewhere");
+  });
 });

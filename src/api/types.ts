@@ -935,6 +935,8 @@ export type ExecutionTaskTransport = {
   waitingFor: string[];
   dependsOnLabels: string[];
   eligibleProviders: EligibleProviderTransport[];
+  /** People the server finds eligible for the task's capability; null when the payload does not carry the list. */
+  eligibleExecutors?: { id: string; label: string }[] | null;
   startBlockReason: string | null;
   operatorRelation: string | null;
   startedByLabel: string | null;

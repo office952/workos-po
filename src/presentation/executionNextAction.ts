@@ -1,5 +1,6 @@
 import type { ExecutionTaskTransport } from "../api/types";
 import { readTransportErrorCode, TransportError } from "../api/http";
+import { presentJobStartBlockReason } from "./jobOperationNotes";
 
 export function hasViewerExecutionAction(task: ExecutionTaskTransport): boolean {
   return Boolean(
@@ -66,6 +67,9 @@ export function presentExecutionNextAction(
   }
   if (task.status === "COMPLETED") {
     return presentCompletedTaskAction(task);
+  }
+  if (task.startBlockReason === "active_work_elsewhere") {
+    return presentJobStartBlockReason(task.startBlockReason) ?? presentOperatorRelation(task);
   }
   return presentOperatorRelation(task);
 }

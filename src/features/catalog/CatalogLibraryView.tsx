@@ -90,7 +90,7 @@ export function CatalogLibraryView({ products, notice, filters, onFiltersChange,
     <section ref={sectionRef} className="catv2-library" aria-labelledby="catalog-library-heading" data-density={compact ? "compact" : "comfortable"}>
       <header className="catv2-library__head">
         <div>
-          <p className="catv2-eyebrow">06 · Catalog</p>
+          <p className="catv2-eyebrow">Catalog</p>
           <h1 id="catalog-library-heading">Bibliotecă de produse</h1>
           <p className="catv2-lead">Catalogul arată definițiile. Un produs neoferit rămâne vizibil pentru consultare. Oferirea pentru lucrări noi se alege la disponibilitate.</p>
         </div>

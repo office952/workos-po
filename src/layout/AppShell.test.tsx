@@ -27,6 +27,7 @@ describe("AppShell", () => {
       </AppShell>,
     );
 
+    expect(document.querySelector(".app-shell")).toHaveAttribute("data-domain", "commercial");
     const bar = document.querySelector(".app-shell__bar");
     const account = document.querySelector(".app-shell__account");
     expect(bar).not.toBeNull();

@@ -4,6 +4,19 @@
 */
 
 .app-shell {
+  /* Graphite frame in both themes. Work surfaces below stay on the paper tokens. */
+  --frame-bg: #201d1a;
+  --frame-bg-2: #2e2a26;
+  --frame-ink: #f4f0e9;
+  --frame-muted: #c2b9ac;
+  --frame-line: #3d3833;
+  --frame-brass: #dda846;
+  --frame-hover: rgb(255 255 255 / 7%);
+  /* Petrol selects and acts; brass only orients. */
+  --petrol: #1c6557;
+  --petrol-ink: #ffffff;
+  --petrol-soft: #e1ece7;
+  --steel: #3f566a;
   --shell-chassis: #f0ede7;
   --shell-deck: #e7e2d9;
   --shell-panel: #f7f4ee;
@@ -65,6 +78,18 @@
 }
 
 :root[data-resolved-theme="dark"] .app-shell {
+  /* Night: the frame sits slightly above the deck so it still reads as a frame. */
+  --frame-bg: #1f1c19;
+  --frame-bg-2: #2c2824;
+  --frame-ink: #f1ece3;
+  --frame-muted: #b3aa9d;
+  --frame-line: #3a352f;
+  --frame-brass: #dda846;
+  --frame-hover: rgb(255 255 255 / 6%);
+  --petrol: #55b39c;
+  --petrol-ink: #0d1412;
+  --petrol-soft: #18332d;
+  --steel: #a3c6e0;
   --shell-chassis: #0d0c0b;
   --shell-deck: #121110;
   --shell-panel: #171512;

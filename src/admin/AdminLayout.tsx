@@ -7,6 +7,7 @@ import {
   type AdministrationRailId,
 } from "../layout/administrationNav";
 import "../styles/surfaces/admin.css";
+import "../styles/surfaces/admin-studio.css";
 
 /**
  * R3 · Administration shell, variant B (WorkOS-N „13 · Administrare”).

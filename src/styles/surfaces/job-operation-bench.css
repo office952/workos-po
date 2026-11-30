@@ -184,3 +184,38 @@
   .op-switcher { min-width: 0; overflow: visible; }
   .op-switcher__steps { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Register · why a planned operation can or cannot start (server plan fields only). */
+.job-record__start-condition {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.job-record__start-condition[data-attention] {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.job-record__start-condition[data-attention]::before {
+  content: "! ";
+  color: var(--color-warning);
+}
+
+.job-record__plan-summary {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.job-record__operations-table td[data-idle] {
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 900px) {
+  /* A planned operation without work shows its name and start condition only. */
+  .job-record__operations-table tr[data-not-started] td[data-idle] { display: none; }
+  .job-record__operations-table tr[data-not-started] { padding-block: 12px; }
+}

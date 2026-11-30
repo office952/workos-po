@@ -732,6 +732,7 @@ a.rdesk-title:focus-visible {
 .rdesk-next[data-priority] {
   border-color: color-mix(in srgb, var(--shell-signal) 55%, var(--color-border));
   background: var(--shell-signal-soft);
+  color: color-mix(in srgb, var(--shell-signal) 82%, var(--color-text-primary));
 }
 
 .rdesk-next:hover {

@@ -223,6 +223,7 @@ export function JobDetailPage({ jobId, taskId = null, section, fileId = null }: 
       <JobRecordView
         section={active}
         record={report.data ?? null}
+        plan={planResource.data ?? null}
         productionFinished={finished}
         summaryContext={job ? { statusLabel: presentJobSheetStage(job), progressLabel: job.progressLabel, attentionLabel: job.attentionLabel } : undefined}
         canWriteFiles={owner || Boolean(session.data)}

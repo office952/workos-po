@@ -1,4 +1,4 @@
-import { readWorkSessions, writeWorkSessions } from "./workSessionStore.js";
+import { readActiveWorkTaskId, readWorkSessions, writeWorkSessions } from "./workSessionStore.js";
 import { randomUUID } from "node:crypto";
 import {
   assignExecutorToTask,
@@ -418,8 +418,8 @@ export function persistClaimAndStart(
   stamp: ProviderBindingStamp | null = null,
 ): TaskMutationResult {
   return db.transaction((): TaskMutationResult => {
-    const active = db.prepare("SELECT task_id FROM execution_work_sessions WHERE person_id = ? AND ended_at IS NULL").get(personId) as { task_id: string } | undefined;
-    if (active && active.task_id !== taskId) return { ok: false, error: "active_work_elsewhere" };
+    const activeTaskId = readActiveWorkTaskId(db, personId);
+    if (activeTaskId && activeTaskId !== taskId) return { ok: false, error: "active_work_elsewhere" };
     return applyExecutionTaskMutation(db, taskId, record => joinExecutionWork(record, taskId, personId,
       startedAt, people, eligibility, registry, readMaterialReadinessContext(db), "work:" + randomUUID(), stamp));
   }).immediate();

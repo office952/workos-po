@@ -79,7 +79,7 @@ export function costVerificationLabel(state: CostVerificationState): string {
     case "verify":
       return "De verificat";
     case "missing":
-      return "Cost lipsa";
+      return "Cost lipsă";
     default: {
       const exhaustive: never = state;
       return exhaustive;
@@ -212,7 +212,7 @@ export function costRowAmountContext(
 ): string {
   const verification = presentCostVerification(row);
   if (verification === "missing") {
-    return "Cost lipsa";
+    return "Cost lipsă";
   }
   if (row.amountDisplay) {
     const [amountPart] = row.amountDisplay.split(" · ");

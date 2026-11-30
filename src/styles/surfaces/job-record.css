@@ -80,8 +80,8 @@
 .job-record__issue-reason { color: var(--color-text-secondary); font-size: 13px; }
 .job-record__issue-history { margin: 4px 0 0; padding-left: 18px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.5; }
 .job-record__issue-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.job-record__status[data-status="OPEN"] { color: var(--color-warning); background: var(--color-warning-soft); }
-.job-record__status[data-status="ACKNOWLEDGED"] { color: var(--color-info); background: var(--color-info-soft); }
+.job-record__status[data-status="OPEN"] { color: color-mix(in srgb, var(--color-warning) 68%, var(--color-text-primary)); background: var(--color-warning-soft); }
+.job-record__status[data-status="ACKNOWLEDGED"] { color: color-mix(in srgb, var(--color-info) 78%, var(--color-text-primary)); background: var(--color-info-soft); }
 .job-record__status[data-status="RESOLVED"] { color: var(--color-success); background: var(--color-success-soft); }
 .job-record__activity { margin: 0 0 20px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border); }
 .job-record__activity h3 { margin: 0 0 12px; font-size: 16px; }

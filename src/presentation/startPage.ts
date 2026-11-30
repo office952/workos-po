@@ -194,7 +194,7 @@ export function presentStartHeadline(start: StartOverviewTransport): StartHeadli
         : counted(counts.ATTENTION, "situație", "situații");
     return {
       title: `${capitalize(subject)} necesită atenție`,
-      lead: failedLead ?? ["Nimic nu cere acțiunea ta.", watch].filter(Boolean).join(" "),
+      lead: failedLead ?? watch ?? "Nu îți revine o acțiune personală.",
     };
   }
   if (start.activity === "NONE") {

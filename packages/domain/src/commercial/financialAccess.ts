@@ -378,23 +378,70 @@ export function scopeSiteInstallationOperatorView(
   return rest;
 }
 
+/**
+ * Workshop may read the request, not its prices or commercial free text.
+ * Owner and Comercial keep the issued gross display and the decision reason.
+ */
+function scopeLinkedOffersForAccess(
+  offers: RequestDetailProjection["linkedOffers"],
+  access: FinancialAccessScope,
+): RequestDetailProjection["linkedOffers"] {
+  if (access !== "workshop") {
+    return offers;
+  }
+  return offers.map((offer) => {
+    const scoped = { ...offer };
+    delete (scoped as { grossDisplay?: string }).grossDisplay;
+    return scoped;
+  });
+}
+
+function scopeCommercialViewForWorkshop(
+  commercial: NonNullable<RequestDetailProjection["commercial"]>,
+): NonNullable<RequestDetailProjection["commercial"]> {
+  const withoutReason = <T extends { reason: string }>(event: T): T => ({ ...event, reason: "" });
+  return {
+    ...commercial,
+    closeReason: null,
+    reopenReason: null,
+    timeline: commercial.timeline.map(withoutReason),
+    offers: commercial.offers.map((offer) => ({
+      ...offer,
+      history: offer.history.map(withoutReason),
+    })),
+  };
+}
+
 export function scopeRequestDetailProjection(
   detail: RequestDetailProjection,
   access: FinancialAccessScope,
   /** Commercial Role Clarity V1: the actor holds `requests.outcome.manage`. */
   mayDecideOutcome = false,
 ): RequestDetailProjection {
-  const commercial =
+  const commercialBase =
     detail.commercial && access !== "owner"
       ? scopeCommercialRequestView(detail.commercial, false, mayDecideOutcome)
       : detail.commercial;
-  if (!detail.installationScope) {
-    return commercial === detail.commercial ? detail : { ...detail, commercial };
+  const commercial =
+    commercialBase && access === "workshop"
+      ? scopeCommercialViewForWorkshop(commercialBase)
+      : commercialBase;
+  const linkedOffers = scopeLinkedOffersForAccess(detail.linkedOffers, access);
+  const installationScope = detail.installationScope
+    ? scopeSiteInstallationOperatorView(detail.installationScope, access)
+    : detail.installationScope;
+  if (
+    commercial === detail.commercial &&
+    linkedOffers === detail.linkedOffers &&
+    installationScope === detail.installationScope
+  ) {
+    return detail;
   }
   return {
     ...detail,
     commercial,
-    installationScope: scopeSiteInstallationOperatorView(detail.installationScope, access),
+    linkedOffers,
+    installationScope,
   };
 }
 

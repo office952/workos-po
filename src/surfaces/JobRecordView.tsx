@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { JobRecord } from "../api/jobRecord";
+import type { ExecutionPlanTransport } from "../api/types";
 import type { JobSheetSection } from "../routing/appRoute";
 import { JobRecordFiles } from "./jobRecord/JobRecordFiles";
 import { JobRecordHistory } from "./jobRecord/JobRecordHistory";
@@ -34,9 +35,12 @@ export function JobRecordView({
   supervision = null,
   summaryContext,
   productionFinished = false,
+  plan = null,
 }: {
   section: JobSheetSection;
   record: JobRecord | null;
+  /** The execution plan the page already reads: why each open operation can or cannot start. */
+  plan?: ExecutionPlanTransport | null;
   canWriteFiles: boolean;
   operationHref: (id: string) => string;
   selectedTaskId: string | null;
@@ -75,6 +79,7 @@ export function JobRecordView({
         {supervision}
         <JobRecordOperations
           record={record}
+          plan={plan}
           selectedTaskId={selectedTaskId}
           selectedLabel={selectedLabel}
           invalidTask={invalidTask}

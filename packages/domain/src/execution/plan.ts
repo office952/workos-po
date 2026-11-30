@@ -226,6 +226,7 @@ export const PLANNED_START_BLOCK_REASONS = [
   "executor_unavailable",
   "unavailable_person",
   "ineligible_executor",
+  "active_work_elsewhere",
 ] as const;
 export type PlannedStartBlockReason = (typeof PLANNED_START_BLOCK_REASONS)[number];
 
@@ -425,6 +426,21 @@ export function materializeExecutionPlanFromSnapshot(
   };
 }
 
+function activeTaskIdInRecord(
+  record: ExecutionPlanRecord,
+  personId: string | null,
+): string | null {
+  if (!personId) {
+    return null;
+  }
+  for (const task of record.tasks) {
+    if (activeWorkSessions(task).some((session) => session.personId === personId)) {
+      return task.taskId;
+    }
+  }
+  return null;
+}
+
 export function projectExecutionPlanView(
   record: ExecutionPlanRecord,
   people: readonly Person[] = [],
@@ -435,8 +451,12 @@ export function projectExecutionPlanView(
   material: MaterialReadinessContext = DISABLED_MATERIAL_READINESS,
   external: ExternalExecutionProjection = DISABLED_EXTERNAL_EXECUTION,
   quality: QualityControlProjectionInput = EMPTY_QUALITY_CONTROL,
+  /** Active participation on another plan. Same-plan sessions are read from the record. */
+  externalActiveWorkTaskId: string | null = null,
 ): ExecutionPlanView {
   const byId = new Map(record.tasks.map((task) => [task.taskId, task]));
+  const activeWorkTaskId =
+    activeTaskIdInRecord(record, currentOperatorId) ?? externalActiveWorkTaskId;
   const availablePeople = activePeople(people).filter(
     (person) => person.availability === "AVAILABLE",
   );
@@ -477,10 +497,12 @@ export function projectExecutionPlanView(
         currentOperatorId,
         providerRegistry,
       ) && !materialBlocked;
-    const canClaimStart = currentOperatorId !== null &&
+    const blockedByElsewhere = activeWorkTaskId !== null && activeWorkTaskId !== task.taskId;
+    const joinReady = currentOperatorId !== null &&
       !activeWorkSessions(task).some(s => s.personId === currentOperatorId) &&
       joinExecutionWork(record, task.taskId, currentOperatorId, task.startedAt ?? task.createdAt,
         people, eligibility, providerRegistry, material, "projection-only").ok;
+    const canClaimStart = joinReady && !blockedByElsewhere;
     const operatorRelation = canClaimStart ? "can_claim" : task.status === "IN_PROGRESS" && (task.workSessions ?? []).length
       ? currentOperatorId === null ? "identify_required" : isWorkingOnTask(task, currentOperatorId) ? "owned" : "not_eligible"
       : projectOperatorRelation({
@@ -490,7 +512,7 @@ export function projectExecutionPlanView(
       people,
       eligibility,
       currentOperatorId,
-      canClaimStart: legacyCanClaimStart,
+      canClaimStart: blockedByElsewhere ? false : legacyCanClaimStart,
       providerRegistry,
       materialBlocked,
     });
@@ -576,13 +598,15 @@ export function projectExecutionPlanView(
       canAssignExecutor: false,
       canStart: internalClaim,
       canClaimStart: internalClaim,
-      startBlockReason: plannedStartBlockReason(
-        task,
-        byId,
-        people,
-        eligibility,
-        providerRegistry,
-      ),
+      startBlockReason: blockedByElsewhere && joinReady
+        ? "active_work_elsewhere"
+        : plannedStartBlockReason(
+            task,
+            byId,
+            people,
+            eligibility,
+            providerRegistry,
+          ),
       operatorRelation,
       startedByLabel:
         mode === "INTERNAL" && (task.status === "IN_PROGRESS" || task.status === "COMPLETED")

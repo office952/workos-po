@@ -6,6 +6,7 @@ export function presentJobStartBlockReason(reason: string | null): string | null
     case "executor_unavailable": return "Executantul alocat nu mai este disponibil.";
     case "unavailable_person": return "Executantul alocat este temporar indisponibil.";
     case "ineligible_executor": return "Executantul alocat nu este eligibil pentru operație.";
+    case "active_work_elsewhere": return "Ieși din operația la care lucrezi înainte să intri în alta.";
     default: return "Pornirea necesită verificare.";
   }
 }

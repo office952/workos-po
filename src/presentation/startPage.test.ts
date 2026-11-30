@@ -105,6 +105,10 @@ describe("presentStartHeadline", () => {
     expect(presentStartHeadline(start(Array.from({ length: 23 }, (_, index) => entry("ATTENTION", `t${index}`)))).title).toBe(
       "23 de situații necesită atenție",
     );
+    expect(presentStartHeadline(start([entry("ATTENTION", "job")]))).toEqual({
+      title: "O lucrare necesită atenție",
+      lead: "Nu îți revine o acțiune personală.",
+    });
   });
 
   it("does not claim that nothing waits when a source is missing", () => {

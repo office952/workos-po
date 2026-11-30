@@ -489,7 +489,9 @@ function quoteStage(
   if (input.status === "UNAVAILABLE") {
     return unavailableStage("QUOTES", "Oferte", target, QUOTE_EMPTY);
   }
+  const recorded = input.value.quotes.length;
   const active = input.value.quotes.filter((quote) => quote.followUp);
+  const settled = recorded > 0 && active.length === 0;
   const count = (status: QuoteOverviewItem["commercialStatus"]) =>
     active.filter((quote) => quote.commercialStatus === status).length;
   const accepted = count("ACCEPTED_WITHOUT_ORDER");
@@ -523,8 +525,10 @@ function quoteStage(
       notes.length > 0
         ? { label: notes.join(" · "), tone: "attention" }
         : { label: "Nicio ofertă nu așteaptă un pas", tone: "quiet" },
-    emptyLabel: QUOTE_EMPTY.label,
-    emptyHint: QUOTE_EMPTY.hint,
+    emptyLabel: settled ? "Nicio ofertă de urmărit" : QUOTE_EMPTY.label,
+    emptyHint: settled
+      ? "Ofertele deja comandate sau închise rămân în registru."
+      : QUOTE_EMPTY.hint,
     target,
   };
 }
@@ -547,7 +551,9 @@ function jobStages(input: StartOverviewInput["jobs"]): StartFlowStage[] {
       unavailableStage("EXECUTION", "Execuție", target, EXECUTION_EMPTY),
     ];
   }
+  const recordedJobs = input.value.overview.jobs.length;
   const active = input.value.overview.jobs.filter((job) => job.stage !== "EXECUTION_COMPLETED");
+  const settledJobs = recordedJobs > 0 && active.length === 0;
   const overdue = active.filter((job) => job.overdue).length;
   const running = active.filter((job) => job.stage === "EXECUTION_IN_PROGRESS");
   // Operations are counted from each execution plan's own progress, never inferred from jobs.
@@ -575,8 +581,8 @@ function jobStages(input: StartOverviewInput["jobs"]): StartFlowStage[] {
         overdue > 0
           ? { label: `${overdue} cu termen depășit`, tone: "attention" }
           : { label: "Niciun termen depășit", tone: "quiet" },
-      emptyLabel: JOB_EMPTY.label,
-      emptyHint: JOB_EMPTY.hint,
+      emptyLabel: settledJobs ? "Nicio lucrare activă" : JOB_EMPTY.label,
+      emptyHint: settledJobs ? "Lucrările finalizate rămân în registru." : JOB_EMPTY.hint,
       target,
     },
     {

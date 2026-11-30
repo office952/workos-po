@@ -38,7 +38,7 @@ export function CatalogStructureNav({ productCode, rows, selectedId, onNavigate 
               <span className="catv2-rail__index" aria-hidden="true">{componentIndexLabel(row.index)}</span>
               <span className="catv2-rail__copy">
                 <strong>{row.component.label}</strong>
-                <small>{componentCountsText(row.counts)}</small>
+                <small>{row.component.identity ?? componentCountsText(row.counts)}</small>
               </span>
             </CatalogLink>
           </li>

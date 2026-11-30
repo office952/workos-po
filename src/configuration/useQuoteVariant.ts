@@ -27,6 +27,11 @@ export const VARIANT_AUTOSAVE_DEBOUNCE_MS = 700;
 
 export type QuoteVariantWork = ReturnType<typeof useQuoteVariant>;
 
+/** The server refuses every write to an issued (`variant_issued`) or withdrawn (`variant_withdrawn`) variant. */
+export function quoteVariantClosed(variant: Pick<QuoteVariantView, "quoteSnapshotId" | "lifecycle"> | null): boolean {
+  return Boolean(variant && (variant.quoteSnapshotId !== null || variant.lifecycle === "WITHDRAWN"));
+}
+
 export function useQuoteVariant(requestId: string | null, variantId: string | null) {
   const enabled = Boolean(requestId && variantId);
   const [variant, setVariant] = useState<QuoteVariantView | null>(null);
@@ -38,11 +43,13 @@ export function useQuoteVariant(requestId: string | null, variantId: string | nu
   const [failure, setFailure] = useState<string | null>(null);
   const [conflict, setConflict] = useState<QuoteVariantConflict | null>(null);
   const versionRef = useRef<number | null>(null);
+  const closedRef = useRef(false);
 
   const adopt = useCallback((payload: unknown): QuoteVariantView | null => {
     const presented = presentQuoteVariant(payload);
     if (presented) {
       versionRef.current = presented.version;
+      closedRef.current = quoteVariantClosed(presented);
       setVariant(presented);
     }
     return presented;
@@ -60,6 +67,7 @@ export function useQuoteVariant(requestId: string | null, variantId: string | nu
           return;
         }
         versionRef.current = detail.variant.version;
+        closedRef.current = quoteVariantClosed(detail.variant);
         setVariant(detail.variant);
         setInitialValues(detail.values);
         setSavedAt(detail.variant.updatedAt);
@@ -90,7 +98,7 @@ export function useQuoteVariant(requestId: string | null, variantId: string | nu
 
   const saveValues = useCallback(
     async (values: Record<string, unknown>): Promise<boolean> => {
-      if (!requestId || !variantId || versionRef.current === null) return false;
+      if (!requestId || !variantId || versionRef.current === null || closedRef.current) return false;
       setSaveState("saving");
       setFailure(null);
       try {
@@ -118,7 +126,7 @@ export function useQuoteVariant(requestId: string | null, variantId: string | nu
 
   const savePrice = useCallback(
     async (netPrice: number | null): Promise<{ ok: true } | { ok: false; reasons: string[] }> => {
-      if (!requestId || !variantId || versionRef.current === null) return { ok: false, reasons: [] };
+      if (!requestId || !variantId || versionRef.current === null || closedRef.current) return { ok: false, reasons: [] };
       try {
         const result = await saveRequestVariantPrice(requestId, variantId, {
           expectedVersion: versionRef.current,
@@ -139,7 +147,7 @@ export function useQuoteVariant(requestId: string | null, variantId: string | nu
 
   const saveNotes = useCallback(
     async (notes: string | null): Promise<boolean> => {
-      if (!requestId || !variantId || versionRef.current === null) return false;
+      if (!requestId || !variantId || versionRef.current === null || closedRef.current) return false;
       setSaveState("saving");
       try {
         const result = await saveRequestVariantDraft(requestId, variantId, {
@@ -199,6 +207,7 @@ export function useQuoteVariant(requestId: string | null, variantId: string | nu
       const detail = presentQuoteVariantDetail(await fetchRequestVariant(requestId, variantId));
       if (detail) {
         versionRef.current = detail.variant.version;
+        closedRef.current = quoteVariantClosed(detail.variant);
         setVariant(detail.variant);
       }
     } catch {
@@ -209,6 +218,8 @@ export function useQuoteVariant(requestId: string | null, variantId: string | nu
   return {
     enabled,
     variant,
+    /** Issued or withdrawn: consulted only; the page offers no edit and this hook sends no write. */
+    closed: quoteVariantClosed(variant),
     initialValues,
     loadState,
     loadAttempt,
