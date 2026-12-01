@@ -304,7 +304,7 @@ export function describeVariant(
     notes: variant.notes,
     quoteSnapshotId: variant.quoteSnapshotId,
     issuedAt: variant.issuedAt,
-    issuedByLabel: variant.issuedByLabel,
+    issuedByLabel: actorIdentity(c).role === "owner" ? variant.issuedByLabel : null,
     createdAt: variant.createdAt,
     createdByLabel: variant.createdByLabel,
     updatedAt: variant.updatedAt,
@@ -332,7 +332,17 @@ export function currentVariantBindingHash(
   return { variant, bindingHash: description.bindingHash };
 }
 
-function writeFailure(failure: VariantWriteFailure): { status: 404 | 409 | 422; body: Record<string, unknown> } {
+function issuedVariantMessage(role: "owner" | "member", label: string | null): string {
+  if (role === "owner" && label) {
+    return `Oferta acestei variante a fost emisă de ${label}. Varianta nu mai poate fi modificată.`;
+  }
+  return "Oferta acestei variante a fost emisă. Varianta nu mai poate fi modificată.";
+}
+
+function writeFailure(
+  failure: VariantWriteFailure,
+  role: "owner" | "member",
+): { status: 404 | 409 | 422; body: Record<string, unknown> } {
   switch (failure.error) {
     case "not_found":
       return { status: 404, body: { error: "not_found" } };
@@ -343,9 +353,7 @@ function writeFailure(failure: VariantWriteFailure): { status: 404 | 409 | 422; 
         status: 409,
         body: {
           error: "variant_issued",
-          reasons: [
-            `Oferta acestei variante a fost emisă de ${failure.current.issuedByLabel ?? "altcineva"}. Varianta nu mai poate fi modificată.`,
-          ],
+          reasons: [issuedVariantMessage(role, failure.current.issuedByLabel)],
           quoteSnapshotId: failure.current.quoteSnapshotId,
         },
       };
@@ -568,7 +576,7 @@ export function registerVariantRoutes(app: Hono<ApiEnv>): void {
       actorIdentity(c),
     );
     if (!saved.ok) {
-      const failure = writeFailure(saved);
+      const failure = writeFailure(saved, actorIdentity(c).role);
       return c.json(failure.body, failure.status);
     }
     return c.json({
@@ -609,7 +617,7 @@ export function registerVariantRoutes(app: Hono<ApiEnv>): void {
       actor,
     );
     if (!saved.ok) {
-      const failure = writeFailure(saved);
+      const failure = writeFailure(saved, actorIdentity(c).role);
       return c.json(failure.body, failure.status);
     }
     const described = describeVariant(c, runtime, saved.variant, listRequestVariants(db, variant.requestId));
@@ -637,7 +645,7 @@ export function registerVariantRoutes(app: Hono<ApiEnv>): void {
     const db = runtime.assemblyPlane().db;
     const saved = setVariantLifecycle(db, { variantId: variant.variantId, expectedVersion, lifecycle }, actorIdentity(c));
     if (!saved.ok) {
-      const failure = writeFailure(saved);
+      const failure = writeFailure(saved, actorIdentity(c).role);
       return c.json(failure.body, failure.status);
     }
     return c.json({

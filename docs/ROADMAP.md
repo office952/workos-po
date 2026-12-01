@@ -10,9 +10,34 @@ NO PARTIAL PRODUCTION CUTOVER
 NO PARALLEL PRODUCT TRUTH
 ```
 
-## Current status (2026-11-30)
+## Current status (2026-12-01)
 
-Owner accepted Waves 0–5 locally and accepted Master Product Baseline V1 with the limitations recorded in `docs/WORKOS_MASTER_CONTEXT.md` and `docs/governance/WORKOS_BASELINE_REGISTER_V1.md`. Acceptance is not production certification, not a real-company pilot, and not SaaS launch. `origin/main` is still `d0ea8e9d564fb433118e0d8c72f7c072bad5c037` until the consolidated feature PR is merged. Merge requires a separate Owner GO.
+R00 is integrated on `main` by PR #144. The merge commit is `56b23d8dabea5577111d35fc35dce53b20c9b623`. R01 is the authorized stabilization candidate on `feat/r01-product-stabilization`. It is not merged. Acceptance of Waves 0–5 and Master Product Baseline V1 stays limited as recorded on 2026-11-30. This is not production certification, not a real-company pilot, and not SaaS launch.
+
+```text
+MAIN = 56b23d8dabea5577111d35fc35dce53b20c9b623
+WAVES_0_5 = OWNER_ACCEPTED / INTEGRATED_ON_MAIN (PR #144)
+MASTER_PRODUCT_BASELINE_V1 = OWNER_ACCEPTED_WITH_LIMITATIONS
+GENERAL_AUDIT_PHASE = CLOSED_WITH_LIMITATIONS
+R00 = INTEGRATED_ON_MAIN
+R01 = PRODUCT_STABILIZATION / IN_EXECUTION / NOT_MERGED
+R02 = CUSTOMER_AUTONOMY / PROPOSED / NOT_AUTHORIZED
+R03 = SMART_MODULARITY / PROPOSED / NOT_AUTHORIZED
+R04 = SAAS_PRODUCTION_FOUNDATION / PROPOSED / NOT_AUTHORIZED
+R05 = FIRST_REAL_COMPANY_PILOT / NOT_AUTHORIZED
+R06 = COMMERCIAL_LAUNCH / NOT_AUTHORIZED
+R07 = PRODUCT_EXPANSION / NOT_AUTHORIZED
+PILOT_GATE_A = HOLD
+PILOT_GATE_B = HOLD
+DEPLOY_PRODUCTION = HOLD / NOT_AUTHORIZED
+NEXT_IMPLEMENTATION = R01_CANDIDATE
+```
+
+R01 scope is F-001, F-004, F-007 and F-013. R02 and later initiatives stay separate.
+
+## Previous status (2026-11-30)
+
+Owner accepted Waves 0–5 locally and accepted Master Product Baseline V1 with the limitations recorded in `docs/WORKOS_MASTER_CONTEXT.md` and `docs/governance/WORKOS_BASELINE_REGISTER_V1.md`. Acceptance is not production certification, not a real-company pilot, and not SaaS launch. At that date `origin/main` was still `d0ea8e9d564fb433118e0d8c72f7c072bad5c037` until PR #144 merged.
 
 ```text
 MAIN = d0ea8e9d564fb433118e0d8c72f7c072bad5c037
@@ -46,7 +71,7 @@ Counts from the baseline, with their denominators. They are an inventory, not a 
 - Eight company profiles were not fully demonstrated.
 - Security and hosted SaaS operations remain partial.
 
-Next proposed initiative is R01. It is not started. Open checks transferred to R01–R04 are listed in the baseline register.
+On that date the next proposed initiative was R01, and it had not started. Open checks transferred to R01–R04 are listed in the baseline register.
 
 ## Previous status (2026-11-28)
 

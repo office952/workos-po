@@ -379,6 +379,20 @@ describe("saved quote variants", () => {
     const late = await saveValues(fixture, a.owner, a, issued.variant, { ...complete, "root.inscription": "LATE" });
     expect(late.status).toBe(409);
     expect(late.json?.error).toBe("variant_issued");
+    expect(late.json?.reasons).toEqual([
+      "Oferta acestei variante a fost emisă de owner@emit.test. Varianta nu mai poate fi modificată.",
+    ]);
+    const memberLate = await saveValues(fixture, a.member, a, issued.variant, { ...complete, "root.inscription": "LATE" });
+    expect(memberLate.status).toBe(409);
+    expect(memberLate.json?.error).toBe("variant_issued");
+    expect(JSON.stringify(memberLate.json)).not.toContain("@");
+    const memberView = await readVariant(fixture, a.member, a, String(priced.variantId));
+    expect(memberView.variant.issuedByLabel).toBeNull();
+    expect(issued.variant.issuedByLabel).toBe("owner@emit.test");
+    const stored = new Database(a.sqlitePath, { readonly: true });
+    const issuer = stored.prepare("SELECT issued_by_label FROM commercial_request_variants WHERE variant_id = ?").get(String(priced.variantId)) as { issued_by_label: string };
+    stored.close();
+    expect(issuer.issued_by_label).toBe("owner@emit.test");
     const again = await issue(fixture, a.owner, issued.variant);
     expect(again.status).toBe(409);
     // The request holds the quote exactly as before V2.

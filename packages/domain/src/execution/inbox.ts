@@ -27,6 +27,7 @@ export type OperatorInboxLaneKind =
   | "in_progress_mine"
   | "available_ready"
   | "available_needs_provider"
+  | "waiting_operator"
   | "waiting_dependencies"
   | "blocked_material";
 
@@ -64,12 +65,14 @@ export type OperatorTaskInboxProjection = {
     inProgressMine: number;
     availableReady: number;
     availableNeedsProvider: number;
+    waitingOperator: number;
     waitingDependencies: number;
     blockedMaterial: number;
   };
   inProgressMine: readonly OperatorInboxTaskItem[];
   availableReady: readonly OperatorInboxTaskItem[];
   availableNeedsProvider: readonly OperatorInboxTaskItem[];
+  waitingOperator: readonly OperatorInboxTaskItem[];
   waitingDependencies: readonly OperatorInboxTaskItem[];
   blockedMaterial: readonly OperatorInboxTaskItem[];
   displayOrderNote: string;
@@ -145,6 +148,7 @@ export function projectOperatorTaskInbox(input: {
   const availableNeedsProvider = sorted.filter(
     (item) => item.lane === "available_needs_provider",
   );
+  const waitingOperator = sorted.filter((item) => item.lane === "waiting_operator");
   const waitingDependencies = sorted.filter(
     (item) => item.lane === "waiting_dependencies",
   );
@@ -160,12 +164,14 @@ export function projectOperatorTaskInbox(input: {
       inProgressMine: inProgressMine.length,
       availableReady: availableReady.length,
       availableNeedsProvider: availableNeedsProvider.length,
+      waitingOperator: waitingOperator.length,
       waitingDependencies: waitingDependencies.length,
       blockedMaterial: blockedMaterial.length,
     },
     inProgressMine,
     availableReady,
     availableNeedsProvider,
+    waitingOperator,
     waitingDependencies,
     blockedMaterial,
     displayOrderNote: OPERATOR_INBOX_DISPLAY_ORDER_NOTE,
@@ -221,6 +227,10 @@ function classifyInboxTask(input: {
   const depsDone = dependenciesCompleted(task, byId);
   if (!depsDone) {
     return toInboxItem(input, "waiting_dependencies");
+  }
+
+  if (task.startBlockReason === "active_work_elsewhere") {
+    return toInboxItem(input, "waiting_operator");
   }
 
   if (taskRequiresProvider(task)) {

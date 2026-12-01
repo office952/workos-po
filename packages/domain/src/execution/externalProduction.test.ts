@@ -434,6 +434,7 @@ describe("external production handoff", () => {
       ...inbox.inProgressMine,
       ...inbox.availableReady,
       ...inbox.availableNeedsProvider,
+      ...inbox.waitingOperator,
       ...inbox.waitingDependencies,
       ...inbox.blockedMaterial,
     ].map((item) => item.taskId);

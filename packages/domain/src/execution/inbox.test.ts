@@ -20,14 +20,16 @@ import {
 import type { DraftValues } from "../product/types.js";
 import { compileEic } from "../resources/eic.js";
 import { freezeAcceptedProductionSnapshot } from "../production/snapshot.js";
-import { MCH_CNC_4020_ID } from "../workcenters/catalog.js";
+import { createWorkcenterRegistry, MCH_CNC_4020_ID, WC_CNC_ROUTING_ID, workcenterRegistry } from "../workcenters/catalog.js";
+import { DISABLED_MATERIAL_READINESS } from "./materialReadiness.js";
 import {
   assignExecutorToTask,
   assignProviderToTask,
   claimAndStartExecutionTask,
 } from "./lifecycle.js";
 import { projectOperatorTaskInbox } from "./inbox.js";
-import { materializeExecutionPlanFromSnapshot } from "./plan.js";
+import { materializeExecutionPlanFromSnapshot, projectExecutionPlanView } from "./plan.js";
+import { joinExecutionWork } from "./workParticipation.js";
 
 const readyValues: DraftValues = {
   "root.inscription": "WORKOS",
@@ -385,5 +387,128 @@ describe("projectOperatorTaskInbox", () => {
     const andreiReserved = andreiInbox.availableReady.find((item) => item.taskId === reservedTaskId);
     expect(andreiReserved?.reservedForLabel).toBe("Andrei Goghi");
     expect(andreiReserved?.canClaimStart).toBe(true);
+  });
+
+  it("classifies a unique machine and a real choice separately from an occupied operator", () => {
+    const setup = cncPeople();
+    const current = planned("BUSY", "2026-08-17T18:00:00.000Z");
+    const next = planned("NEXT", "2026-08-17T18:05:00.000Z");
+    const started = joinExecutionWork(
+      current.record,
+      backCnc(current.record).taskId,
+      setup.florin.personId,
+      "2026-08-17T18:10:00.000Z",
+      setup.people,
+      setup.eligibility,
+      workcenterRegistry,
+      DISABLED_MATERIAL_READINESS,
+      "session-busy",
+    );
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const busy = projectOperatorTaskInbox({
+      currentOperator: setup.florin,
+      people: setup.people,
+      eligibility: setup.eligibility,
+      plans: [
+        { record: started.record, snapshot: current.snapshot, customerDisplayName: null },
+        { record: next.record, snapshot: next.snapshot, customerDisplayName: null },
+      ],
+    });
+    const nextCnc = busy.waitingOperator.find((item) => item.taskId === backCnc(next.record).taskId);
+    expect(nextCnc?.lane).toBe("waiting_operator");
+    expect(nextCnc?.canClaimStart).toBe(false);
+    expect(busy.availableNeedsProvider.find((item) => item.taskId === nextCnc?.taskId)).toBeUndefined();
+    const free = projectOperatorTaskInbox({
+      currentOperator: setup.andrei,
+      people: setup.people,
+      eligibility: setup.eligibility,
+      plans: [{ record: next.record, snapshot: next.snapshot, customerDisplayName: null }],
+    });
+    expect(free.availableReady.find((item) => item.taskId === backCnc(next.record).taskId)?.canClaimStart).toBe(true);
+    expect(free.availableNeedsProvider.filter((item) => item.requiredCapabilityLabel.toLowerCase().includes("cnc"))).toEqual([]);
+
+    const choiceRegistry = createWorkcenterRegistry(
+      [
+        { id: WC_CNC_ROUTING_ID, label: "Zonă CNC", description: "Zonă", lifecycle: "ACTIVE", capabilityIds: ["CNC_ROUTING"] },
+      ],
+      [
+        { id: MCH_CNC_4020_ID, label: "CNC 4020", description: "Utilaj", workcenterId: WC_CNC_ROUTING_ID, lifecycle: "ACTIVE", capabilityIds: ["CNC_ROUTING"] },
+        { id: "mch:cnc-2", label: "CNC 2", description: "Utilaj", workcenterId: WC_CNC_ROUTING_ID, lifecycle: "ACTIVE", capabilityIds: ["CNC_ROUTING"] },
+      ],
+    );
+    const open = projectOperatorTaskInbox({
+      currentOperator: setup.andrei,
+      people: setup.people,
+      eligibility: setup.eligibility,
+      plans: [{ record: next.record, snapshot: next.snapshot, customerDisplayName: null }],
+      providerRegistry: choiceRegistry,
+    });
+    const choice = open.availableNeedsProvider.find((item) => item.taskId === backCnc(next.record).taskId);
+    expect(choice?.canClaimStart).toBe(false);
+    const occupiedChoice = projectOperatorTaskInbox({
+      currentOperator: setup.florin,
+      people: setup.people,
+      eligibility: setup.eligibility,
+      plans: [
+        { record: started.record, snapshot: current.snapshot, customerDisplayName: null },
+        { record: next.record, snapshot: next.snapshot, customerDisplayName: null },
+      ],
+      providerRegistry: choiceRegistry,
+    });
+    expect(occupiedChoice.waitingOperator.some((item) => item.taskId === choice?.taskId)).toBe(true);
+    expect(occupiedChoice.availableNeedsProvider.some((item) => item.taskId === choice?.taskId)).toBe(false);
+
+    const withDependencies = projectOperatorTaskInbox({
+      currentOperator: setup.andrei,
+      people: setup.people,
+      eligibility: null,
+      plans: [{ record: next.record, snapshot: next.snapshot, customerDisplayName: null }],
+    });
+    const dependent = withDependencies.waitingDependencies[0];
+    expect(dependent?.canClaimStart).toBe(false);
+    expect(joinExecutionWork(
+      next.record,
+      dependent?.taskId ?? "",
+      setup.andrei.personId,
+      "2026-08-17T18:30:00.000Z",
+      setup.people,
+      null,
+      workcenterRegistry,
+      DISABLED_MATERIAL_READINESS,
+      "session-dependent",
+    )).toEqual({ ok: false, error: "dependencies_incomplete" });
+
+    const manual = projectExecutionPlanView(next.record, setup.people, next.snapshot, setup.eligibility, setup.andrei.personId);
+    const manualTask = manual.tasks.find((task) => task.requiresProvider === false && task.status === "PLANNED");
+    expect(manualTask?.providerBindingState).toBe("NOT_REQUIRED");
+
+    const nobody = projectExecutionPlanView(next.record, setup.people, next.snapshot, {
+      skills: setup.eligibility.skills,
+      assignments: [],
+      requirements: setup.eligibility.requirements,
+    }, setup.florin.personId);
+    const hidden = nobody.tasks.find((task) => task.taskId === backCnc(next.record).taskId);
+    expect(hidden?.eligibleExecutors).toEqual([]);
+    expect(hidden?.canClaimStart).toBe(false);
+    expect(joinExecutionWork(
+      next.record,
+      backCnc(next.record).taskId,
+      setup.florin.personId,
+      "2026-08-17T18:20:00.000Z",
+      setup.people,
+      { skills: setup.eligibility.skills, assignments: [], requirements: setup.eligibility.requirements },
+      workcenterRegistry,
+      DISABLED_MATERIAL_READINESS,
+      "session-refused",
+    )).toEqual({ ok: false, error: "ineligible_executor" });
+    const refusedInbox = projectOperatorTaskInbox({
+      currentOperator: setup.florin,
+      people: setup.people,
+      eligibility: { skills: setup.eligibility.skills, assignments: [], requirements: setup.eligibility.requirements },
+      plans: [{ record: next.record, snapshot: next.snapshot, customerDisplayName: null }],
+    });
+    expect(refusedInbox.availableReady.find((item) => item.taskId === backCnc(next.record).taskId)).toBeUndefined();
+    expect(refusedInbox.availableNeedsProvider.find((item) => item.taskId === backCnc(next.record).taskId)).toBeUndefined();
   });
 });

@@ -34,6 +34,7 @@ export function ConfiguratorStateBar({ state, assembly = false, saved = false, n
             );
           })}
         </ol>
+        <p className="configuration-state-bar__current">{current.label}</p>
         <p className="u-visually-hidden" aria-live="polite">
           Stare: {current.label}, {current.note}.
         </p>

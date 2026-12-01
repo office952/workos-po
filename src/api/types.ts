@@ -829,6 +829,7 @@ export type InboxTaskLane =
   | "in_progress_mine"
   | "available_ready"
   | "available_needs_provider"
+  | "waiting_operator"
   | "waiting_dependencies"
   | "blocked_material";
 

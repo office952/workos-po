@@ -326,6 +326,17 @@ describe("AtelierPage", () => {
                   lane: "available_ready",
                 },
               ],
+              waitingOperator: [
+                {
+                  taskId: "task-hold",
+                  planId: "exp-hold",
+                  jobId: "ord-a",
+                  processLabel: "Debitare unică",
+                  scopeLabel: "Spate",
+                  canClaimStart: false,
+                  lane: "waiting_operator",
+                },
+              ],
               availableNeedsProvider: [
                 {
                   taskId: "task-cnc",
@@ -376,7 +387,8 @@ describe("AtelierPage", () => {
     expect(screen.getByText("Router 1")).toBeInTheDocument();
     expect(screen.getByText("Necesită alocare: Debitare CNC")).toBeInTheDocument();
     const providerLane = screen.getByRole("region", { name: /Necesită alocare utilaj/ });
-    expect(within(providerLane).getByText(/Până ieși din ea, și operațiile cu un singur utilaj eligibil apar aici/)).toBeInTheDocument();
+    expect(within(providerLane).queryByText(/un singur utilaj/)).not.toBeInTheDocument();
+    expect(screen.getByText("Ieși din operația la care lucrezi înainte să intri în alta.")).toBeInTheDocument();
     expect(screen.getByText("Așteaptă: Debitare foaie CNC")).toBeInTheDocument();
     expect(screen.getByText("Modul LED nu este confirmat disponibil.")).toBeInTheDocument();
     expect(screen.getAllByText("Deschide operația").length).toBeGreaterThan(0);

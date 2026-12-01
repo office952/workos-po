@@ -45,6 +45,9 @@ export function presentExecutionNextAction(
   if (task.waitingFor.length > 0) {
     return `Așteaptă: ${task.waitingFor.join(", ")}`;
   }
+  if (task.startBlockReason === "active_work_elsewhere") {
+    return presentJobStartBlockReason(task.startBlockReason) ?? presentOperatorRelation(task);
+  }
   const providerAction = presentUnassignedProviderAction(task);
   if (providerAction) {
     return providerAction;
@@ -67,9 +70,6 @@ export function presentExecutionNextAction(
   }
   if (task.status === "COMPLETED") {
     return presentCompletedTaskAction(task);
-  }
-  if (task.startBlockReason === "active_work_elsewhere") {
-    return presentJobStartBlockReason(task.startBlockReason) ?? presentOperatorRelation(task);
   }
   return presentOperatorRelation(task);
 }

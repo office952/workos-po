@@ -771,7 +771,9 @@ export function OperationWorkspace({
                 </p>
               </InlineAlert>
             ) : null}
-            {currentTask.canAssignProvider ? (
+            {currentTask.startBlockReason === "active_work_elsewhere" ? (
+              <p>Ieși din operația la care lucrezi înainte să intri în alta.</p>
+            ) : currentTask.canAssignProvider ? (
               <ProviderAssignmentControls
                 task={currentTask}
                 selectedProviderId={selectedProviderByTask[currentTask.taskId] ?? ""}
