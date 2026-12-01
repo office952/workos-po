@@ -436,6 +436,7 @@ describe("external production handoff", () => {
       ...inbox.availableNeedsProvider,
       ...inbox.waitingOperator,
       ...inbox.waitingDependencies,
+      ...inbox.blockedNoExecutor,
       ...inbox.blockedMaterial,
     ].map((item) => item.taskId);
     expect(inboxIds).not.toContain("task:b");

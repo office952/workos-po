@@ -27,6 +27,7 @@ export type CloudMembershipPresentation = {
 export type CloudSessionPresentation = {
   mode: CloudAccessMode;
   authConfigured: boolean;
+  platformOperator?: boolean;
   user: CloudUserPresentation | null;
   organization: CloudOrganizationPresentation | null;
   memberships: CloudMembershipPresentation[];
@@ -116,6 +117,7 @@ export function presentCloudSession(payload: unknown): CloudSessionPresentation 
   return {
     mode: record?.mode === "cloud" ? "cloud" : "single_plane",
     authConfigured: record?.authConfigured !== false,
+    platformOperator: record?.platformOperator === true,
     user: presentUser(record?.user),
     organization: presentOrganization(record?.organization),
     memberships: presentCloudMemberships(record?.memberships),
@@ -133,7 +135,7 @@ export function presentCloudLoginResult(result: JsonResult): CloudLoginPresentat
   }
 
   const session = presentCloudSession(result.body);
-  if (!session.user || !session.organization) {
+  if (!session.user || (!session.organization && !session.platformOperator)) {
     return { ok: false, error: "login_failed", memberships: session.memberships };
   }
 

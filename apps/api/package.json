@@ -10,6 +10,7 @@
     "test": "vitest run",
     "cloud:provision": "tsx src/cloud/devProvisionCli.ts",
     "cloud:provision-organization": "tsx src/cloud/controlledProvisionCli.ts",
+    "cloud:bootstrap-platform-operator": "tsx src/cloud/platformOperatorCli.ts",
     "cloud:add-organization-user": "tsx src/cloud/addOrganizationUserCli.ts",
     "cloud:issue-password-recovery": "tsx src/cloud/issuePasswordRecoveryCli.ts",
     "cloud:owner-review": "tsx src/cloud/ownerReviewSeedCli.ts",

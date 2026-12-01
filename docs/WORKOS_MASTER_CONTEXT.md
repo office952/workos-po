@@ -22,17 +22,17 @@ Local ports and synthetic roots are engineering infrastructure, not a second way
 
 ## State
 
-Waves 0–5 are Owner-accepted and integrated on `main` by PR #144 (`56b23d8dabea5577111d35fc35dce53b20c9b623`). Master Product Baseline V1 is accepted with limitations. The general audit is closed. R01 stabilization is in execution on its own branch and is not merged.
+Waves 0–5 are Owner-accepted and integrated on `main` by PR #144. R01 is integrated by PR #145 at `7ce024ce8c3214f54ff2007c39333288577d756e`. Master Product Baseline V1 is accepted with limitations. The general audit is closed. R02 and R03 are published together on `feat/autonomous-business-platform` for independent review and are not integrated. Final visual acceptance stays open. F-002, F-019 and F-020 are operated locally. F-011 is resolved and verified. The recorded 4 EUR internal figure is the sheet-material purchase line, not a full production cost. R04 has a preparation plan and is not authorized to implement. D-002, D-003 and D-009 stay open.
 
 What is in place: clients, requests, catalog templates, configurator, issued quotes, orders, jobs, execution plans, atelier, and production completion as a distinct state from delivery.
 
-What is not certified: every route, all eight company profiles, customer self-provisioning, hosted operations, billing, or WCAG for the whole app.
+What is not certified: every route, public signup, a commercial-only lifecycle, hosted operations, billing, or WCAG for the whole app. A platform operator can provision an organization locally, and an organization can publish a definition built from the component types the engine already calculates, then sell and produce that definition. That does not mean every industrial product can be defined. Profiles for a manual workshop, several eligible resources, required material, a later-enabled capability, and an external operation have a local synthetic pass. Skill flexibility, a commercial-only lifecycle, and disabled-module history stay open decisions. That pass is not a launch certificate.
 
 Inventory denominators, not certificates: 18 ownership zones, 32 capabilities, 43 route patterns (40 surfaces), 217 static API paths, 96 migration `CREATE TABLE` names. Business entities are not fully listed.
 
 ## Rules that need an Owner GO
 
-Do not add a second engine, a client fork, or a component library. Do not rewrite an issued quote when formulas change. Do not treat production completed as delivered or installed. Do not deploy, migrate a real database, or write real Cloud data. Do not start R02 from this document.
+Do not add a second engine, a client fork, or a component library. Do not rewrite an issued quote when formulas change. Do not treat production completed as delivered or installed. Do not deploy, migrate a real database, or write real Cloud data. Do not start R04 from this document.
 
 ## How to work
 
@@ -49,10 +49,10 @@ Do not point that command at a reference runtime or at N-019, N-020, N-028, or N
 | ID | Outcome | Status |
 |---|---|---|
 | R00 | Preserve Waves 0–5 and this baseline | This integration |
-| R01 | Fix confirmed defects, starting with the atelier lane | Proposed, not authorized |
-| R02 | A customer admin configures without a developer | Proposed |
-| R03 | Different companies by configuration, not forks | Proposed |
-| R04 | A hosted place to run | Proposed; preparation may later run beside R02 |
+| R01 | Fix confirmed defects, starting with the atelier lane | Integrated on main by PR #145 |
+| R02 | A customer admin configures without a developer | Published for independent review; not integrated; visual acceptance open |
+| R03 | Different companies by configuration, not forks | Published with R02; not integrated; visual acceptance open |
+| R04 | A hosted place to run | Plan prepared; implementation not authorized |
 | R05 | One assisted real company | Not authorized |
 | R06 | An independent paying customer | Not authorized |
 | R07 | Stock, time, delivery, installation | Not in the launch path |

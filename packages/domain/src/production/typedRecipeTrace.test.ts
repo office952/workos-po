@@ -89,6 +89,7 @@ describe("frozen recipe traces follow the typed recipe selected by EIC", () => {
     const operation = quote.productionInput.operations.find((item) => item.processId === CUT_SHEET_CNC_ID)!;
     expect(operation.resourceDemands).toEqual([
       { resourceId: SVC_CNC_SHEET_PANEL_ID, label: "Debitare CNC foaie panou", quantity: eicLine!.quantity, unit: "m2" },
+      { resourceId: "acm_3mm", label: "ACM 3 mm", quantity: eicLine!.quantity, unit: "m2" },
     ]);
     expect(operation.quantities).toEqual([{ label: "Suprafață", value: eicLine!.quantity, unit: "m2" }]);
   });

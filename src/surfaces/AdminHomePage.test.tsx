@@ -99,7 +99,7 @@ describe("AdminHomePage", () => {
     for (const domain of ["Firma", "Ce oferi", "Cum calculezi", "Echipa și atelierul", "Cum funcționează firma"]) {
       expect(within(map).getByRole("heading", { name: domain })).toBeInTheDocument();
     }
-    expect(within(map).getAllByRole("link")).toHaveLength(14);
+    expect(within(map).getAllByRole("link")).toHaveLength(15);
     // A policy the organization never chose is the platform default, not an explicit decision.
     const materials = within(map).getByRole("link", { name: /^Materiale execuție/ });
     expect(await within(materials).findByText("Oprit · valoarea implicită")).toBeInTheDocument();

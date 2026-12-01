@@ -60,4 +60,4 @@ for (const step of STEPS) {
 delete secrets.transient;
 saveSecrets();
 const ok = suite.write(`journey_results${only ? `_${only.join("-")}` : ""}.json`, { failedStep: failed, state });
-process.exitCode = ok && !failed ? 0 : 1;
+process.exit(ok && !failed ? 0 : 1);

@@ -5,9 +5,11 @@ import type {
 } from "./componentContract.js";
 import { resolveTypeResources } from "./componentTypes.js";
 import { backManufacturingBlockLabel, planBackManufacturing } from "./backManufacturing.js";
+import type { TechnicalMeasurement } from "./types.js";
 import { squareMetersFromMm2 } from "./units.js";
 
 export const BACK_COMPONENT_ID = "BACK";
+export const BACK_AREA_FIELD = "back.confirmedAreaMm2";
 
 const BACK_GAPS = [] as const;
 
@@ -37,8 +39,21 @@ export const forexBackContract: ComponentCalculationContract = {
     eic: "material",
     structuralGaps: BACK_GAPS,
   },
-  collectMeasurements() {
-    return [];
+  collectMeasurements(values): TechnicalMeasurement[] {
+    const area = values[BACK_AREA_FIELD];
+    if (typeof area !== "number") {
+      return [];
+    }
+    return [
+      {
+        componentId: BACK_COMPONENT_ID,
+        fieldId: BACK_AREA_FIELD,
+        value: area,
+        unit: "mm2",
+        source: "OPERATOR_MANUAL",
+        confirmed: true,
+      },
+    ];
   },
   calculate(input: ComponentCalculationInput): ComponentCalculationResult {
     const support = input.values["back.supportKind"];

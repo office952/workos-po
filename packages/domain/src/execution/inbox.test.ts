@@ -510,5 +510,8 @@ describe("projectOperatorTaskInbox", () => {
     });
     expect(refusedInbox.availableReady.find((item) => item.taskId === backCnc(next.record).taskId)).toBeUndefined();
     expect(refusedInbox.availableNeedsProvider.find((item) => item.taskId === backCnc(next.record).taskId)).toBeUndefined();
+    const visible = refusedInbox.blockedNoExecutor.find((item) => item.taskId === backCnc(next.record).taskId);
+    expect(visible?.canClaimStart).toBe(false);
+    expect(visible?.lane).toBe("blocked_no_executor");
   });
 });

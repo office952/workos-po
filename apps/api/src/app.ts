@@ -4,6 +4,7 @@ import { registerCatalogCapabilityRoutes } from "./catalog/capabilityRoutes.js";
 import { registerCatalogProcessGraphRoutes } from "./catalog/processGraphRoutes.js";
 import { registerCatalogPresetRoutes } from "./catalog/presetRoutes.js";
 import { registerCloudRoutes } from "./cloud/routes.js";
+import { registerPlatformRoutes } from "./cloud/platformRoutes.js";
 import type { ApiEnv } from "./cloud/context.js";
 import type { ControlPlane } from "./cloud/controlPlane.js";
 import {
@@ -56,6 +57,7 @@ import { registerCommercialPolicyRoutes } from "./commercial/routes.js";
 import { registerFormulaRoutes } from "./product/formulaRoutes.js";
 import { registerTechnicalSettingRoutes } from "./product/technicalSettingRoutes.js";
 import { registerProductEnablementRoutes } from "./product/productEnablementRoutes.js";
+import { registerOrganizationProductDefinitionRoutes } from "./product/organizationProductDefinitionRoutes.js";
 import { registerPlanningRoutes } from "./planning/routes.js";
 import { registerAssemblyOperationCostRoutes } from "./assembly/operationCostRoutes.js";
 import { registerAssemblyRoutes } from "./assembly/routes.js";
@@ -174,12 +176,14 @@ export function createApp(options: CreateAppOptions = {}): Hono<ApiEnv> {
   });
 
   registerCloudRoutes(app);
+  registerPlatformRoutes(app);
   registerOrganizationAccessRoutes(app);
   registerAccountRoutes(app);
   registerProductRoutes(app);
   registerCommercialPolicyRoutes(app);
   registerTechnicalSettingRoutes(app);
   registerProductEnablementRoutes(app);
+  registerOrganizationProductDefinitionRoutes(app);
   registerFormulaRoutes(app);
   registerJobRoutes(app);
   registerPlanningRoutes(app);

@@ -87,7 +87,7 @@ const acmValues: DraftValues = {
  * Hash of this fixture frozen without identities. The fixture is re-frozen on every run, so the
  * value follows its child production input (ACM recipe traces resolved by component type).
  */
-const LEGACY_IDENTITY_FREE_QUOTE_HASH = "5f4629f735cbfa7e6bc2f649e3dc47eb4f692f586cc7a96c693ac8510b5cabb1";
+const LEGACY_IDENTITY_FREE_QUOTE_HASH = "f35219d52116c7d8d97cf2f6a8acc596c1e0283fb36a515a7290287497193cd2";
 const ORG = "org-assembly";
 const OTHER_ORG = "org-other";
 

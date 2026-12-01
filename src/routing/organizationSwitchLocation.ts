@@ -30,6 +30,7 @@ export function safeHrefAfterOrganizationSwitch(pathname: string, search = ""): 
     case "admin-technical":
     case "admin-formulas":
     case "admin-products":
+    case "admin-product-definitions":
     case "admin-access":
     case "admin-people":
     case "admin-workcenters":

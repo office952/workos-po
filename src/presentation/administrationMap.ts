@@ -192,6 +192,7 @@ export function administrationDestinationState(
     }
     case "resources":
     case "catalog":
+    case "product-definitions":
       return null;
     default: {
       const exhaustive: never = id;

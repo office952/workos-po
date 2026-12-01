@@ -43,6 +43,7 @@
     "demo:restore-verify": "node scripts/demo-atelier.mjs restore-verify",
     "pilot:preflight": "pnpm --filter @workos-final/api cloud:pilot-preflight",
     "cloud:provision-organization": "pnpm --filter @workos-final/api cloud:provision-organization",
+    "cloud:bootstrap-platform-operator": "pnpm --filter @workos-final/api cloud:bootstrap-platform-operator",
     "cloud:add-organization-user": "pnpm --filter @workos-final/api cloud:add-organization-user",
     "cloud:owner-review": "pnpm --filter @workos-final/api cloud:owner-review"
   },

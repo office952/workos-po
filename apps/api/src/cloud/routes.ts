@@ -12,9 +12,17 @@ import { OPERATOR_SESSION_COOKIE } from "../operator/store.js";
 import {
   CLOUD_SESSION_COOKIE,
   CLOUD_SESSION_MAX_AGE_SEC,
+  type CloudUser,
+  type ControlPlane,
 } from "./controlPlane.js";
 import type { ApiEnv } from "./context.js";
 import { PlaneIdentityError } from "./planeIdentity.js";
+import {
+  createPlatformOperatorSession,
+  isPlatformOperator,
+  resolvePlatformOperatorSession,
+  revokePlatformOperatorSession,
+} from "./platformOperator.js";
 
 export function registerCloudRoutes(app: Hono<ApiEnv>): void {
   app.get("/api/cloud/session", (c) => {
@@ -32,6 +40,16 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
       });
     }
     const cookie = getCookie(c, CLOUD_SESSION_COOKIE);
+    const platform = resolvePlatformOperatorSession(controlPlane.db, cookie);
+    if (platform.ok) {
+      return c.json({
+        mode: "cloud",
+        platformOperator: true,
+        user: { userId: platform.user.userId, email: platform.user.email },
+        organization: null,
+        memberships: [],
+      });
+    }
     const resolved = controlPlane.resolveSession(cookie);
     if (!resolved.ok) {
       return c.json({ mode: "cloud", user: null, organization: null, memberships: [] });
@@ -76,6 +94,7 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
       email?: unknown;
       password?: unknown;
       organizationId?: unknown;
+      scope?: unknown;
     } | null;
     const email = typeof body?.email === "string" ? body.email : "";
     const password = typeof body?.password === "string" ? body.password : "";
@@ -93,7 +112,17 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
       .filter((item) => item.status === "ACTIVE")
       // V1 forward recovery: scoped roles are inactive while WORKOS_ORG_ROLES_V1 is off.
       .filter((item) => rolesEnabled || !isScopedOrganizationRole(item.role));
+    const platformScope = body?.scope === "platform";
+    if (platformScope) {
+      if (!isPlatformOperator(controlPlane.db, verified.user.userId)) {
+        return c.json({ error: "not_platform_operator" }, 403);
+      }
+      return respondPlatformLogin(c, controlPlane, verified.user);
+    }
     if (memberships.length === 0) {
+      if (isPlatformOperator(controlPlane.db, verified.user.userId)) {
+        return respondPlatformLogin(c, controlPlane, verified.user);
+      }
       return c.json({ error: "no_membership" }, 403);
     }
     const requested =
@@ -171,6 +200,7 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
         }
       }
       controlPlane.revokeSession(getCookie(c, CLOUD_SESSION_COOKIE));
+      revokePlatformOperatorSession(controlPlane.db, getCookie(c, CLOUD_SESSION_COOKIE));
     }
     deleteCookie(c, CLOUD_SESSION_COOKIE, { path: "/" });
     deleteCookie(c, OPERATOR_SESSION_COOKIE, { path: "/" });
@@ -237,6 +267,23 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
 /**
  * V1 Organization Access: the client reflects server-owned capabilities; it never derives them.
  */
+function respondPlatformLogin(c: Context<ApiEnv>, controlPlane: ControlPlane, user: CloudUser) {
+  try {
+    const created = createPlatformOperatorSession(controlPlane.db, user.userId);
+    setCloudSessionCookie(c, created.rawToken);
+    return c.json({
+      mode: "cloud",
+      platformOperator: true,
+      user: { userId: user.userId, email: user.email },
+      organization: null,
+      memberships: [],
+      session: { sessionId: created.session.sessionId, expiresAt: created.session.expiresAt },
+    });
+  } catch {
+    return c.json({ error: "not_platform_operator" }, 403);
+  }
+}
+
 export function roleCapabilityPresentation(role: string | null): { roleLabel: string | null; capabilities: string[] } {
   return {
     roleLabel: isOrganizationRole(role) ? ORGANIZATION_ROLE_PRESENTATION[role].label : null,

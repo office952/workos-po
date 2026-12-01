@@ -42,7 +42,8 @@ export function createSuite({ base, evidence, chrome, profiles, secrets = () => 
       async go(path) {
         await p.send("Page.navigate", { url: path.startsWith("http") ? path : base + path });
         await sleep(500);
-        await p.waitFor(`document.readyState === 'complete' && !/Se încarcă WorkOS/.test(document.body.innerText)`, 45000);
+        const ready = await p.waitFor(`document.readyState === 'complete' && (location.protocol === 'http:' || location.protocol === 'https:') && !/Se încarcă WorkOS/.test(document.body?.innerText ?? '')`, 45000);
+        if (!ready) throw new Error(`navigation did not reach the app: ${path}`);
         await ui.settle();
       },
       async settle(ms = 700) {

@@ -166,8 +166,34 @@ export function isTemplateEnabledForNewWork(
 export function projectNewWorkProductCatalog(
   labels: DisplayLabelCatalog,
   enabledTemplateCodes: readonly string[],
+  organizationEditions: readonly { template: { code: string; label: string; description: string } }[] = [],
 ): CatalogTreeNode[] {
-  return projectProductCatalog(labels, { enabledTemplateCodes });
+  const canonical = projectProductCatalog(labels, { enabledTemplateCodes });
+  if (organizationEditions.length === 0) {
+    return canonical;
+  }
+  return [
+    ...canonical,
+    {
+      kind: "family",
+      id: "org-defined-products",
+      label: "Produse definite în organizație",
+      description: "Definiții publicate de această organizație.",
+      children: [
+        {
+          kind: "category",
+          id: "org-defined-category",
+          label: "Definiții publicate",
+          children: organizationEditions.map((edition) => ({
+            kind: "product" as const,
+            code: edition.template.code,
+            label: edition.template.label,
+            description: edition.template.description,
+          })),
+        },
+      ],
+    },
+  ];
 }
 
 export function overlayEnablementLabels(
