@@ -711,7 +711,7 @@ function readUsableCredentialToken(db: Db, rawToken: unknown, purpose: Credentia
 
 export async function completePasswordReset(
   controlPlane: ControlPlane,
-  input: { token: unknown; newPassword: unknown; ip: string },
+  input: { token: unknown; newPassword: unknown; ip: string; hooks?: { beforeCommit?: (userId: string) => void } },
 ): Promise<AccessResult<null>> {
   if (accessRateLimited(`reset-complete:${input.ip}`, 20, 15 * 60 * 1000, controlPlane.db)) return fail("rate_limited", 429);
   const pre = readUsableCredentialToken(controlPlane.db, input.token, "PASSWORD_RESET");
@@ -731,6 +731,7 @@ export async function completePasswordReset(
     controlPlane.updateHashedUserPassword({ userId: current.userId, ...hashed });
     db.prepare(`UPDATE users SET password_changed_at = ? WHERE user_id = ?`).run(now, current.userId);
     const revoked = revokeUserSessions(db, current.userId);
+    input.hooks?.beforeCommit?.(current.userId);
     appendAccessEvent(db, { organizationId: null, actorUserId: current.userId, subjectUserId: current.userId, action: "credential.password_reset", detail: { via: token.issued_via, sessionsRevoked: revoked } });
     return { ok: true, value: null };
   });

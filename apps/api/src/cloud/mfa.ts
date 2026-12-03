@@ -40,6 +40,7 @@ export type MfaFailure =
   | "mfa_rate_limited"
   | "not_platform_operator"
   | "platform_factor_protected"
+  | "platform_factor_reset_inactive"
   | "user_not_found";
 
 export class MfaFlowError extends Error {
@@ -117,6 +118,7 @@ export function confirmSecondFactorEnrollment(
     sessionId: string | null;
     platformSessionId?: string | null;
     env?: NodeJS.ProcessEnv;
+    now?: Date;
   },
 ): { recoveryCodes: string[] } {
   if (accessRateLimited(`mfa-confirm:${input.userId}`, MFA_ATTEMPT_LIMIT, 15 * 60 * 1000, controlPlane.db)) {
@@ -134,9 +136,10 @@ export function confirmSecondFactorEnrollment(
     throw new MfaFlowError("mfa_not_pending", 409);
   }
   const key = readKey(controlPlane.cloudRoot, input.env);
-  acceptTotp(controlPlane.db, pending, input.email, input.code, key);
+  const acceptedAt = input.now ?? new Date();
+  acceptTotp(controlPlane.db, pending, input.email, input.code, key, acceptedAt);
   const codes = Array.from({ length: RECOVERY_CODE_COUNT }, () => newRecoveryCode());
-  const now = new Date().toISOString();
+  const now = acceptedAt.toISOString();
   controlPlane.runImmediateTransaction(() => {
     controlPlane.db
       .prepare(
@@ -149,6 +152,7 @@ export function confirmSecondFactorEnrollment(
       .prepare(`UPDATE user_second_factors SET confirmed_at = ? WHERE factor_id = ?`)
       .run(now, pending.factor_id);
     controlPlane.db.prepare(`DELETE FROM user_recovery_codes WHERE user_id = ?`).run(input.userId);
+    consumeOpenLoginChallenges(controlPlane.db, input.userId, now);
     const insert = controlPlane.db.prepare(
       `INSERT INTO user_recovery_codes (code_id, user_id, code_hash, used_at, created_at) VALUES (?, ?, ?, NULL, ?)`,
     );
@@ -196,7 +200,7 @@ export async function revokeOwnSecondFactor(
 export function platformRevokeSecondFactor(
   controlPlane: ControlPlane,
   input: { actorUserId: string; email: string },
-): void {
+): never {
   if (!isPlatformOperator(controlPlane.db, input.actorUserId)) {
     throw new MfaFlowError("not_platform_operator", 403);
   }
@@ -207,17 +211,9 @@ export function platformRevokeSecondFactor(
   if (isPlatformOperator(controlPlane.db, target.userId)) {
     throw new MfaFlowError("platform_factor_protected", 403);
   }
-  const now = new Date().toISOString();
-  controlPlane.runImmediateTransaction(() => {
-    clearFactors(controlPlane.db, target.userId, now);
-    revokeSecuritySessions(controlPlane.db, target.userId, null, null);
-    appendAccessEvent(controlPlane.db, {
-      organizationId: null,
-      actorUserId: input.actorUserId,
-      subjectUserId: target.userId,
-      action: "second_factor.platform_reset",
-    });
-  });
+  // The account revokes its own factor with the current password. A platform
+  // operator clearing another account's factor is not an authorized recovery path.
+  throw new MfaFlowError("platform_factor_reset_inactive", 403);
 }
 
 export function startLoginChallenge(
@@ -274,38 +270,58 @@ export function completeLoginChallenge(
     .prepare(`UPDATE user_auth_challenges SET attempts = attempts + 1 WHERE challenge_id = ?`)
     .run(challenge.challenge_id);
   const user = controlPlane.getUser(challenge.user_id);
-  const factor = controlPlane.db
-    .prepare(
-      `SELECT factor_id, secret_ciphertext, secret_nonce, last_accepted_step
-       FROM user_second_factors
-       WHERE user_id = ? AND confirmed_at IS NOT NULL AND revoked_at IS NULL`,
-    )
-    .get(challenge.user_id) as FactorRow | undefined;
-  if (!user || !factor) {
+  if (!user) {
     throw new MfaFlowError("mfa_challenge_invalid", 401);
   }
   const key = readKey(controlPlane.cloudRoot, input.env);
   const code = input.code.trim().toLowerCase();
-  if (code.includes("-")) {
-    if (!consumeRecoveryCode(controlPlane.db, challenge.user_id, code, key, now)) {
+  const accepted = controlPlane.runImmediateTransaction(() => {
+    const current = controlPlane.db
+      .prepare(
+        `SELECT consumed_at, expires_at
+         FROM user_auth_challenges WHERE challenge_id = ?`,
+      )
+      .get(challenge.challenge_id) as { consumed_at: string | null; expires_at: string } | undefined;
+    if (!current || current.consumed_at || current.expires_at <= now.toISOString()) {
+      throw new MfaFlowError("mfa_challenge_invalid", 401);
+    }
+    const liveFactor = controlPlane.db
+      .prepare(
+        `SELECT factor_id, secret_ciphertext, secret_nonce, last_accepted_step
+         FROM user_second_factors
+         WHERE user_id = ? AND confirmed_at IS NOT NULL AND revoked_at IS NULL`,
+      )
+      .get(challenge.user_id) as FactorRow | undefined;
+    if (!liveFactor) {
+      throw new MfaFlowError("mfa_challenge_invalid", 401);
+    }
+    if (code.includes("-")) {
+      if (!consumeRecoveryCode(controlPlane.db, challenge.user_id, code, key, now)) {
+        return false;
+      }
       appendAccessEvent(controlPlane.db, {
         organizationId: challenge.organization_id,
         actorUserId: challenge.user_id,
         subjectUserId: challenge.user_id,
-        action: "second_factor.rejected",
+        action: "second_factor.recovery_used",
       });
-      throw new MfaFlowError("mfa_invalid_code", 401);
+    } else {
+      acceptTotp(controlPlane.db, liveFactor, user.email, code, key, now);
     }
+    if (!consumeChallenge(controlPlane.db, challenge.challenge_id, now)) {
+      throw new MfaFlowError("mfa_challenge_invalid", 401);
+    }
+    return true;
+  });
+  if (!accepted) {
     appendAccessEvent(controlPlane.db, {
       organizationId: challenge.organization_id,
       actorUserId: challenge.user_id,
       subjectUserId: challenge.user_id,
-      action: "second_factor.recovery_used",
+      action: "second_factor.rejected",
     });
-  } else {
-    acceptTotp(controlPlane.db, factor, user.email, code, key, now);
+    throw new MfaFlowError("mfa_invalid_code", 401);
   }
-  consumeChallenge(controlPlane.db, challenge.challenge_id, now);
   return { userId: challenge.user_id, organizationId: challenge.organization_id };
 }
 
@@ -339,16 +355,45 @@ function acceptTotp(
   key: Buffer,
   now = new Date(),
 ): void {
+  const timestamp = now.getTime();
   const secret = Secret.fromBase32(openSecret(factor, key));
-  const delta = totpFor(email, secret).validate({ token: code.replace(/\s/g, ""), window: 1 });
+  const delta = totpFor(email, secret).validate({
+    token: code.replace(/\s/g, ""),
+    window: 1,
+    timestamp,
+  });
   if (delta === null) {
     throw new MfaFlowError("mfa_invalid_code", 401);
   }
-  const step = Math.floor(now.getTime() / 1000 / MFA_PERIOD_SEC) + delta;
-  if (factor.last_accepted_step === step) {
-    throw new MfaFlowError("mfa_code_reused", 401);
+  const step = TOTP.counter({ period: MFA_PERIOD_SEC, timestamp }) + delta;
+  const claimed = db
+    .prepare(
+      `UPDATE user_second_factors
+       SET last_accepted_step = ?
+       WHERE factor_id = ?
+         AND revoked_at IS NULL
+         AND (last_accepted_step IS NULL OR last_accepted_step < ?)`,
+    )
+    .run(step, factor.factor_id, step);
+  if (claimed.changes === 1) {
+    return;
   }
-  db.prepare(`UPDATE user_second_factors SET last_accepted_step = ? WHERE factor_id = ?`).run(step, factor.factor_id);
+  const current = db
+    .prepare(`SELECT revoked_at FROM user_second_factors WHERE factor_id = ?`)
+    .get(factor.factor_id) as { revoked_at: string | null } | undefined;
+  if (!current || current.revoked_at) {
+    throw new MfaFlowError("mfa_challenge_invalid", 401);
+  }
+  throw new MfaFlowError("mfa_code_reused", 401);
+}
+
+export function consumeOpenLoginChallenges(db: SqliteDatabase, userId: string, now: Date | string = new Date()): void {
+  const stamp = typeof now === "string" ? now : now.toISOString();
+  db.prepare(
+    `UPDATE user_auth_challenges
+     SET consumed_at = ?
+     WHERE user_id = ? AND purpose = 'login' AND consumed_at IS NULL`,
+  ).run(stamp, userId);
 }
 
 function sealSecret(secret: string, key: Buffer): { ciphertext: Buffer; nonce: Buffer } {
@@ -389,16 +434,17 @@ function consumeRecoveryCode(db: SqliteDatabase, userId: string, code: string, k
   return result.changes === 1;
 }
 
-function consumeChallenge(db: SqliteDatabase, challengeId: string, now: Date): void {
-  db.prepare(`UPDATE user_auth_challenges SET consumed_at = ? WHERE challenge_id = ? AND consumed_at IS NULL`).run(
-    now.toISOString(),
-    challengeId,
-  );
+function consumeChallenge(db: SqliteDatabase, challengeId: string, now: Date): boolean {
+  const result = db
+    .prepare(`UPDATE user_auth_challenges SET consumed_at = ? WHERE challenge_id = ? AND consumed_at IS NULL`)
+    .run(now.toISOString(), challengeId);
+  return result.changes === 1;
 }
 
 function clearFactors(db: SqliteDatabase, userId: string, now: string): void {
   db.prepare(`UPDATE user_second_factors SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`).run(now, userId);
   db.prepare(`UPDATE user_recovery_codes SET used_at = ? WHERE user_id = ? AND used_at IS NULL`).run(now, userId);
+  consumeOpenLoginChallenges(db, userId, now);
 }
 
 function revokeSecuritySessions(

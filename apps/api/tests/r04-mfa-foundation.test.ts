@@ -5,7 +5,15 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { Secret, TOTP } from "otpauth";
 import { afterEach, describe, expect, it } from "vitest";
-import { accessRateLimited, resetAccessRateLimits } from "../src/cloud/accessLifecycle.js";
+import { accessRateLimited, issuePlatformRecovery, resetAccessRateLimits } from "../src/cloud/accessLifecycle.js";
+import {
+  beginSecondFactorEnrollment,
+  completeLoginChallenge,
+  confirmSecondFactorEnrollment,
+  MfaFlowError,
+  revokeOwnSecondFactor,
+  startLoginChallenge,
+} from "../src/cloud/mfa.js";
 import { createCloudBackup } from "../src/cloud/backup.js";
 import { CloudRestoreError, restoreCloudBackup } from "../src/cloud/restore.js";
 import { grantPlatformOperator } from "../src/cloud/platformOperator.js";
@@ -199,7 +207,7 @@ describe("R04 MFA, persistent limits and object storage", () => {
     fixture.close();
   });
 
-  it("resets an organization factor without a session, a cookie, or access to the company", async () => {
+  it("refuses a platform reset of an organization factor without changing that account", async () => {
     const fixture = createCloudFixture();
     const organization = await addOrganization(fixture, "Atelier reset");
     const email = "owner.reset@example.test";
@@ -251,8 +259,8 @@ describe("R04 MFA, persistent limits and object storage", () => {
       sessionToken: ownerCookie,
       impersonate: true,
     }, platformCookie);
-    expect(reset.status).toBe(200);
-    expect(reset.body).toEqual({ revoked: true });
+    expect(reset.status).toBe(403);
+    expect(reset.body).toEqual({ error: "platform_factor_reset_inactive" });
     expect(reset.cookies).toEqual([]);
 
     const session = await fixture.app.request("/api/cloud/session", { headers: { cookie: platformCookie ?? "" } });
@@ -265,12 +273,16 @@ describe("R04 MFA, persistent limits and object storage", () => {
     expect(company.status).toBe(403);
     expect(((await company.json()) as { error?: string }).error).toBe("platform_scope");
 
-    const dead = await fixture.app.request("/api/customers", { headers: { cookie: ownerCookie ?? "" } });
-    expect(dead.status).toBe(401);
-    const passwordOnly = await post(fixture.app, "/api/cloud/login", { email, password: OWNER_PASSWORD });
-    expect(passwordOnly.status).toBe(200);
-    expect(passwordOnly.body?.mfaRequired).toBeUndefined();
-    expect(passwordOnly.cookies.some((item) => item.startsWith("workos_cloud_session="))).toBe(true);
+    const ownerStill = await fixture.app.request("/api/customers", { headers: { cookie: ownerCookie ?? "" } });
+    expect(ownerStill.status).toBe(200);
+    const stillProtected = await post(fixture.app, "/api/cloud/login", { email, password: OWNER_PASSWORD });
+    expect(stillProtected.status).toBe(200);
+    expect(stillProtected.body?.mfaRequired).toBe(true);
+    expect(stillProtected.cookies.some((item) => item.startsWith("workos_cloud_session="))).toBe(false);
+    const resets = fixture.controlPlane.db
+      .prepare(`SELECT COUNT(*) AS count FROM access_audit_events WHERE action = 'second_factor.platform_reset'`)
+      .get() as { count: number };
+    expect(resets.count).toBe(0);
 
     const protectedPlatform = await post(fixture.app, "/api/platform/second-factor/revoke", {
       email: "platform.other@example.test",
@@ -434,4 +446,190 @@ describe("R04 MFA, persistent limits and object storage", () => {
     ).toThrow(/invalid_storage_segment/);
     expect(() => createObjectStore({ WORKOS_OBJECT_STORAGE: "hosted" })).toThrow(ObjectStoreError);
   });
+
+  it("accepts only a later TOTP step, including inside the tolerance window", async () => {
+    const fixture = createCloudFixture();
+    const organization = await addOrganization(fixture, "Atelier pasi");
+    const email = "owner.steps@example.test";
+    const user = await addUser(fixture, {
+      email,
+      password: OWNER_PASSWORD,
+      organizationId: organization.organization.organizationId,
+      role: "owner",
+    });
+    const step = 1_700_000_000;
+    const started = await beginSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      currentPassword: OWNER_PASSWORD,
+    });
+    confirmSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      code: codeAt(started.secret, email, atStep(step)),
+      sessionId: null,
+      now: new Date(atStep(step)),
+    });
+
+    const ahead = finishChallenge(fixture, user.userId, organization.organization.organizationId, email, started.secret, step, step + 1);
+    expect(ahead.userId).toBe(user.userId);
+    expectReuse(fixture, user.userId, organization.organization.organizationId, email, started.secret, step, step - 1);
+    expectReuse(fixture, user.userId, organization.organization.organizationId, email, started.secret, step + 1, step);
+    const later = finishChallenge(fixture, user.userId, organization.organization.organizationId, email, started.secret, step + 2, step + 2);
+    expect(later.userId).toBe(user.userId);
+    expectReuse(fixture, user.userId, organization.organization.organizationId, email, started.secret, step + 2, step + 2);
+    fixture.close();
+  });
+
+  it("retires a login challenge after a password change, a reset, a replacement, and a revocation", async () => {
+    const fixture = createCloudFixture();
+    const organization = await addOrganization(fixture, "Atelier challenge");
+    const email = "owner.challenge@example.test";
+    const user = await addUser(fixture, {
+      email,
+      password: OWNER_PASSWORD,
+      organizationId: organization.organization.organizationId,
+      role: "owner",
+    });
+    const step = 1_800_000_000;
+    const first = await beginSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      currentPassword: OWNER_PASSWORD,
+    });
+    confirmSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      code: codeAt(first.secret, email, atStep(step)),
+      sessionId: null,
+      now: new Date(atStep(step)),
+    });
+    const organizationId = organization.organization.organizationId;
+    const open = startLoginChallenge(fixture.controlPlane.db, user.userId, organizationId, new Date(atStep(step + 3)));
+    expect(open).not.toBeNull();
+
+    const session = fixture.controlPlane.createSession({ userId: user.userId, activeOrganizationId: organizationId });
+    const changed = await post(
+      fixture.app,
+      "/api/account/password",
+      { currentPassword: OWNER_PASSWORD, newPassword: "OwnerPass13" },
+      `workos_cloud_session=${session.rawToken}`,
+    );
+    expect(changed.status).toBe(200);
+    await expectChallengeRejected(fixture, open?.challengeToken ?? "", first.secret, email, step + 4);
+
+    const again = startLoginChallenge(fixture.controlPlane.db, user.userId, organizationId, new Date(atStep(step + 5)));
+    const issued = issuePlatformRecovery(fixture.controlPlane, { email });
+    if (!issued.ok) {
+      throw new Error(issued.error);
+    }
+    const reset = await post(fixture.app, "/api/cloud/password-reset/complete", {
+      token: issued.value.rawToken,
+      newPassword: "OwnerPass14",
+    });
+    expect(reset.status).toBe(204);
+    await expectChallengeRejected(fixture, again?.challengeToken ?? "", first.secret, email, step + 6);
+
+    const beforeReplace = startLoginChallenge(fixture.controlPlane.db, user.userId, organizationId, new Date(atStep(step + 7)));
+    const replacement = await beginSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      currentPassword: "OwnerPass14",
+    });
+    confirmSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      code: codeAt(replacement.secret, email, atStep(step + 8)),
+      sessionId: null,
+      now: new Date(atStep(step + 8)),
+    });
+    await expectChallengeRejected(fixture, beforeReplace?.challengeToken ?? "", replacement.secret, email, step + 8);
+
+    const beforeRevoke = startLoginChallenge(fixture.controlPlane.db, user.userId, organizationId, new Date(atStep(step + 9)));
+    await revokeOwnSecondFactor(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      currentPassword: "OwnerPass14",
+      sessionId: null,
+    });
+    const renewed = await beginSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      currentPassword: "OwnerPass14",
+    });
+    confirmSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      code: codeAt(renewed.secret, email, atStep(step + 10)),
+      sessionId: null,
+      now: new Date(atStep(step + 10)),
+    });
+    await expectChallengeRejected(fixture, beforeRevoke?.challengeToken ?? "", renewed.secret, email, step + 10);
+    const fresh = finishChallenge(fixture, user.userId, organizationId, email, renewed.secret, step + 11, step + 11);
+    expect(fresh.userId).toBe(user.userId);
+    fixture.close();
+  });
 });
+
+const STEP_MS = 30_000;
+
+function atStep(step: number): number {
+  return step * STEP_MS + 15_000;
+}
+
+function finishChallenge(
+  fixture: ReturnType<typeof createCloudFixture>,
+  userId: string,
+  organizationId: string,
+  email: string,
+  secret: string,
+  observedStep: number,
+  codeStep: number,
+) {
+  const when = new Date(atStep(observedStep));
+  const challenge = startLoginChallenge(fixture.controlPlane.db, userId, organizationId, when);
+  if (!challenge) {
+    throw new Error("missing challenge");
+  }
+  return completeLoginChallenge(fixture.controlPlane, {
+    challengeToken: challenge.challengeToken,
+    code: codeAt(secret, email, atStep(codeStep)),
+    now: when,
+  });
+}
+
+function expectReuse(
+  fixture: ReturnType<typeof createCloudFixture>,
+  userId: string,
+  organizationId: string,
+  email: string,
+  secret: string,
+  observedStep: number,
+  codeStep: number,
+) {
+  let caught: unknown;
+  try {
+    finishChallenge(fixture, userId, organizationId, email, secret, observedStep, codeStep);
+    caught = null;
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(MfaFlowError);
+  expect((caught as MfaFlowError).code).toBe("mfa_code_reused");
+}
+
+async function expectChallengeRejected(
+  fixture: ReturnType<typeof createCloudFixture>,
+  challengeToken: string,
+  secret: string,
+  email: string,
+  codeStep: number,
+) {
+  const refused = await post(fixture.app, "/api/cloud/login/second-factor", {
+    challengeToken,
+    code: codeAt(secret, email, atStep(codeStep)),
+  });
+  expect(refused.status).toBe(401);
+  expect(refused.body?.error).toBe("mfa_challenge_invalid");
+  expect(refused.cookies.some((item) => item.startsWith("workos_cloud_session="))).toBe(false);
+}

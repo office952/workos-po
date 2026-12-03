@@ -18,6 +18,7 @@ import {
   beginSecondFactorEnrollment,
   confirmSecondFactorEnrollment,
   confirmedSecondFactor,
+  consumeOpenLoginChallenges,
   MfaFlowError,
   revokeOwnSecondFactor,
   secondFactorPresentation,
@@ -151,7 +152,16 @@ export function registerAccountRoutes(app: Hono<ApiEnv>): void {
     const controlPlane = getControlPlane(c);
     if (!controlPlane) return c.json({ error: "cloud_disabled" }, 404);
     const payload = await body(c);
-    const result = await completePasswordReset(controlPlane, { token: payload.token, newPassword: payload.newPassword, ip: clientIp(c) });
+    const result = await completePasswordReset(controlPlane, {
+      token: payload.token,
+      newPassword: payload.newPassword,
+      ip: clientIp(c),
+      hooks: {
+        beforeCommit(userId) {
+          consumeOpenLoginChallenges(controlPlane.db, userId);
+        },
+      },
+    });
     if (!result.ok) return c.json({ error: result.error, reasons: [reason(result.error)] }, result.status);
     clearSessionCookie(c, CLOUD_SESSION_COOKIE);
     clearSessionCookie(c, OPERATOR_SESSION_COOKIE);
@@ -243,6 +253,11 @@ export function registerAccountRoutes(app: Hono<ApiEnv>): void {
       session: session.session,
       currentPassword: payload.currentPassword,
       newPassword: payload.newPassword,
+      hooks: {
+        beforeCommit() {
+          consumeOpenLoginChallenges(session.controlPlane.db, session.user.userId);
+        },
+      },
     });
     if (!result.ok) return c.json({ error: result.error, reasons: [reason(result.error)] }, result.status);
     // C1: the old cookie is dead (revoked); the current device continues on the new token.

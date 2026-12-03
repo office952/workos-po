@@ -23,9 +23,10 @@ REAL_EMAIL_DELIVERY = OFF_IN_PRODUCTION
 - Enrollment starts only after the current password. The base32 secret and otpauth URI are returned once.
 - Confirmation stores eight one-time recovery codes as HMAC-SHA256. The raw codes are returned once.
 - A confirmed factor replaces the session cookie with a five-minute login challenge. The challenge is not a session.
-- The same TOTP step cannot be accepted twice. Five bad attempts consume the challenge.
+- A TOTP step is accepted once. Any step less than or equal to the last accepted step is refused, including a step still inside the one-period tolerance window. The claim is one conditional update of `last_accepted_step`, using the same timestamp that validated the code. Five bad attempts consume the challenge.
+- A login challenge is consumed when the password changes, when a password reset completes, when a factor is confirmed or replaced, and when the account revokes its factor. A challenge issued before that change cannot open a session.
 - A recovery code with a hyphen is single-use. Restore marks every unused recovery code used, consumes open challenges, and revokes platform, platform-operator, and operator sessions. The TOTP secret remains so the user can sign in and issue new codes. The backup directory itself is not rewritten.
-- An organization session cannot call the platform reset. The platform reset refuses a platform-operator target.
+- An organization session cannot call the platform route. That route refuses a platform-operator target. It also refuses to clear an organization user's factor.
 - Password reset completion does not issue a session. Invitation accept issues a session only when the account has no confirmed factor; otherwise it returns a login challenge.
 - Production does not invent an encryption key. Missing `WORKOS_MFA_DATA_KEY` and a missing key file fail closed.
 - Hosted activation, mandatory MFA, and real email stay unauthorized.
@@ -46,7 +47,11 @@ NO_MFA_BYPASS = YES
 
 A confirmed platform-operator factor cannot be cleared by an organization user, by another platform operator, or by `POST /api/platform/second-factor/revoke`. That route returns `platform_factor_protected`. There is no login parameter, query flag, or development switch that skips the factor.
 
-The reset that does exist is narrower. A platform operator may clear an organization user's factor. The response is `{ revoked: true }`. It does not set a cookie, does not create a session as that user, does not grant membership, and does not open the organization. The caller's platform session stays a platform session. The target's existing sessions are revoked. The target's next login is email and password, then a new enrollment if they choose one.
+```text
+ORGANIZATION_FACTOR_RESET_BY_PLATFORM = NOT_ACTIVATED
+```
+
+The same route does not clear an organization user's factor. The response is `platform_factor_reset_inactive`. It does not change the factor, the recovery codes, the open challenges, or the sessions, and it does not set a cookie. The account revokes its own factor with the current password. Recovery codes remain the account's one-time recovery. A platform operator removing another account's factor was not part of that authorization, and absence of a new cookie does not make the removal authorized. The operation stays inactive until a separate Owner decision. This candidate does not add a recovery authority for it.
 
 Exceptional recovery of a platform operator is not implemented. If the Owner later authorizes it, it needs an authority outside the login API:
 

@@ -173,7 +173,6 @@ export function registerPlatformRoutes(app: Hono<ApiEnv>): void {
     }
     try {
       platformRevokeSecondFactor(controlPlane, { actorUserId: actor.userId, email });
-      return c.json({ revoked: true });
     } catch (error) {
       if (error instanceof MfaFlowError) {
         return c.json({ error: error.code }, error.status as 401 | 403 | 404);
