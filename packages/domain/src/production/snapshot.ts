@@ -4,6 +4,7 @@ import {
 } from "../processes/composition.js";
 import {
   APPLY_SURFACE_FINISH_ID,
+  CUT_SHEET_CNC_ID,
   INSTALL_OR_CONNECT_PSU_ID,
   PLACE_LED_MODULES_ID,
   getOperationalProcess,
@@ -517,6 +518,26 @@ function operationResourceDemands(
   }
   if (processId === APPLY_SURFACE_FINISH_ID) {
     pushAggregateDemand(demands, aggregate, "MAT-VINYL-ORACAL-651", scope);
+  }
+  if (processId === CUT_SHEET_CNC_ID) {
+    for (const requirement of aggregate.requirements) {
+      if (requirement.componentId !== scope) {
+        continue;
+      }
+      const resource = getResource(requirement.resourceId);
+      if (!resource || resource.kind !== "MATERIAL") {
+        continue;
+      }
+      if (demands.some((item) => item.resourceId === requirement.resourceId)) {
+        continue;
+      }
+      demands.push({
+        resourceId: requirement.resourceId,
+        label: resource.label,
+        quantity: requirement.quantity,
+        unit: requirement.unit,
+      });
+    }
   }
   return demands;
 }

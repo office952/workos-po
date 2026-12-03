@@ -105,8 +105,8 @@ describe("quote snapshot freeze", () => {
       `qts:${CANONICAL_PRODUCT_CODE}:${result.snapshot.contentHash}`,
     );
     expect(result.snapshot.contentHash).toBe(
-      // New-freeze pin after CF1 provenance fields (policySource + commercialStrategy).
-      "0dda835a76e32fe519ae3c2e8c17435d4233a2221f34f5fcb5d84c9993807604",
+      // Sheet cutting freezes the material the component calculation already required.
+      "d482e33f2b2b133084f22600d3e6ebf1e381e71e2b5ff1e29aa270c80da0fd68",
     );
     expect(quoteSnapshotContentHash(result.snapshot)).toBe(result.snapshot.contentHash);
     expect(JSON.stringify(result.snapshot)).not.toMatch(

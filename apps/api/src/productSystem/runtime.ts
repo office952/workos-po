@@ -158,6 +158,13 @@ import {
   type SqliteDatabase,
 } from "../persistence/sqlite.js";
 import {
+  createOrganizationProductDefinition,
+  listOrganizationProductDefinitions,
+  listPublishedOrganizationProductEditions,
+  publishOrganizationProductDefinition,
+  type StoredOrganizationProductDefinition,
+} from "../product/organizationProductDefinitionStore.js";
+import {
   getExecutionPlanByTaskId,
   getExecutionPlanBySnapshotId,
   getExecutionPlanRecord,
@@ -467,6 +474,16 @@ export type ProductSystemRuntime = {
     input: OrganizationPresetSaveInput,
   ): OrganizationPresetSaveResult;
   presentNewWorkCatalog(): CatalogTreeNode[];
+  listOrganizationProductDefinitions(): StoredOrganizationProductDefinition[];
+  createOrganizationProductDefinition(input: {
+    label: string;
+    componentTypeIds: readonly string[];
+    fixedValues: Record<string, string | number | boolean | null>;
+    code?: string;
+  }): ReturnType<typeof createOrganizationProductDefinition>;
+  publishOrganizationProductDefinition(
+    definitionId: string,
+  ): ReturnType<typeof publishOrganizationProductDefinition>;
   persistQuoteSnapshot(snapshot: QuoteSnapshot): {
     created: boolean;
     snapshot: QuoteSnapshot;
@@ -1019,7 +1036,10 @@ export function createProductSystemRuntimeFromOpenDb(
     },
     present(labels) {
       options.observeProductSystemPresentationBuild?.();
-      return presentProductSystem(labels);
+      return presentProductSystem(
+        labels,
+        listPublishedOrganizationProductEditions(db, currentOrganizationId()),
+      );
     },
   });
   const resourcesReuse = createResourcesAdministrationReuse({
@@ -1125,7 +1145,28 @@ export function createProductSystemRuntimeFromOpenDb(
       return projectNewWorkProductCatalog(
         presentationReuse.labels(),
         resolution.ok ? resolution.enabledTemplateCodes : [],
+        listPublishedOrganizationProductEditions(db, currentOrganizationId()),
       );
+    },
+    listOrganizationProductDefinitions() {
+      return listOrganizationProductDefinitions(db, currentOrganizationId());
+    },
+    createOrganizationProductDefinition(input) {
+      const result = createOrganizationProductDefinition(db, {
+        ...input,
+        organizationId: currentOrganizationId(),
+      });
+      if (result.ok) {
+        presentationReuse.invalidate();
+      }
+      return result;
+    },
+    publishOrganizationProductDefinition(definitionId) {
+      const result = publishOrganizationProductDefinition(db, currentOrganizationId(), definitionId);
+      if (result.ok) {
+        presentationReuse.invalidate();
+      }
+      return result;
     },
     persistQuoteSnapshot(snapshot) {
       return insertQuoteSnapshot(db, snapshot);

@@ -32,6 +32,7 @@ const LATER_MIGRATIONS = [
   "052_execution_issue_lifecycle.sql",
   "053_commercial_financial_control.sql",
   "054_commercial_continuity_v2.sql",
+  "055_organization_product_definitions.sql",
 ] as const;
 
 const LATER_TABLES = [
@@ -54,6 +55,7 @@ const LATER_TABLES = [
   "organization_offering_policy_versions",
   "quote_incomplete_cost_acceptances",
   "seller_profile_versions",
+  "organization_product_definitions",
 ] as const;
 
 afterEach(() => {

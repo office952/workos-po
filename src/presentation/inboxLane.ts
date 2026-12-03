@@ -7,6 +7,7 @@ export type InboxLane =
   | "needs_provider"
   | "waiting_operator"
   | "waiting"
+  | "blocked_no_executor"
   | "blocked";
 
 export type InboxLanePresentation = {
@@ -23,6 +24,7 @@ const LANE_LABEL: Record<InboxLane, string> = {
   needs_provider: "Necesită alocare utilaj / zonă",
   waiting_operator: "Așteaptă să termini operația în lucru",
   waiting: "Așteaptă dependențe",
+  blocked_no_executor: "Fără persoană eligibilă",
   blocked: "Material blocant",
 };
 
@@ -32,6 +34,7 @@ const LANE_TONE: Record<InboxLane, StatusKind> = {
   needs_provider: "warning",
   waiting_operator: "warning",
   waiting: "warning",
+  blocked_no_executor: "danger",
   blocked: "danger",
 };
 
@@ -73,6 +76,8 @@ function presentLane(lane: InboxTaskLane): InboxLane {
       return "waiting_operator";
     case "waiting_dependencies":
       return "waiting";
+    case "blocked_no_executor":
+      return "blocked_no_executor";
     case "blocked_material":
       return "blocked";
     default: {
@@ -100,6 +105,10 @@ function presentInboxReason(task: InboxTaskTransport, lane: InboxLane): string {
       return task.waitingForLabels.length > 0
         ? `Așteaptă: ${task.waitingForLabels.join(", ")}`
         : "Așteaptă dependențe";
+    case "blocked_no_executor":
+      return task.requiredCapabilityLabel
+        ? `Nicio persoană cu competența „${task.requiredCapabilityLabel}”.`
+        : "Nicio persoană eligibilă configurată.";
     case "blocked":
       return task.materialBlockLabel ?? "Material blocant";
     default: {

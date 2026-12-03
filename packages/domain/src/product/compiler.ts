@@ -249,6 +249,13 @@ export function definitionReviewId(definition: ProductDefinition): string {
   return (hash >>> 0).toString(16);
 }
 
+function familyLabelFor(template: ProductTemplate, labels: DisplayLabelCatalog): string {
+  if (template.familyId.startsWith("org-family:")) {
+    return template.label;
+  }
+  return labels.label("PRODUCT_FAMILY", template.familyId);
+}
+
 function uniqueUnavailable(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
@@ -363,7 +370,7 @@ export function compileAggregate(
   return {
     derivedFrom: "ProductTruth",
     productLabel: template.label,
-    familyLabel: labels.label("PRODUCT_FAMILY", template.familyId),
+    familyLabel: familyLabelFor(template, labels),
     inscription,
     components,
     quantities: calculations.flatMap((item) => item.result.quantities),

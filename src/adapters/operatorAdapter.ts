@@ -46,6 +46,7 @@ const INBOX_LANES: readonly InboxTaskLane[] = [
   "available_needs_provider",
   "waiting_operator",
   "waiting_dependencies",
+  "blocked_no_executor",
   "blocked_material",
 ];
 
@@ -73,6 +74,7 @@ export function presentInboxTasks(payload: unknown): InboxTaskTransport[] {
     ["available_needs_provider", inbox.availableNeedsProvider],
     ["waiting_operator", inbox.waitingOperator],
     ["waiting_dependencies", inbox.waitingDependencies],
+    ["blocked_no_executor", inbox.blockedNoExecutor],
     ["blocked_material", inbox.blockedMaterial],
   ];
   return lanes.flatMap(([sourceLane, lane]) => {

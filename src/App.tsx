@@ -79,6 +79,8 @@ import { TechnicalAdminPage } from "./surfaces/TechnicalAdminPage";
 import { PeopleAdminPage } from "./surfaces/PeopleAdminPage";
 import { WorkcentersAdminPage } from "./surfaces/WorkcentersAdminPage";
 import { ProductEnablementAdminPage } from "./surfaces/ProductEnablementAdminPage";
+import { ProductDefinitionStudioPage } from "./surfaces/ProductDefinitionStudioPage";
+import { PlatformAdminPage } from "./surfaces/PlatformAdminPage";
 import { AccessAdminPage } from "./surfaces/AccessAdminPage";
 import { AdminHomePage } from "./surfaces/AdminHomePage";
 import { StartPage } from "./surfaces/StartPage";
@@ -185,6 +187,8 @@ function renderRoute(route: AppRoute, search: string): ReactNode {
       return <FormulasAdminPage />;
     case "admin-products":
       return <ProductEnablementAdminPage />;
+    case "admin-product-definitions":
+      return <ProductDefinitionStudioPage />;
     case "admin-access":
       return <AccessAdminPage />;
     case "admin-people":
@@ -393,6 +397,26 @@ function AppRuntime() {
         kind={gate}
         returnPath={resolvePostAuthenticationPath(location.pathname, location.search)}
       />
+    );
+  }
+
+  if (cloud.platformOperator && cloud.user) {
+    return (
+      <AppShell
+        contextLabel="Administrare platformă"
+        mode="slice"
+        currentHref="/platform"
+        capabilities={[]}
+        account={{
+          organizationName: "Administrare platformă",
+          userLabel: cloud.user.email,
+          memberships: [],
+          currentOrganizationId: "",
+          onLogout: () => cloud.logout(),
+        }}
+      >
+        <PlatformAdminPage />
+      </AppShell>
     );
   }
 

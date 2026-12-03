@@ -43,6 +43,7 @@ export function routeCapability(route: AppRoute): string | null {
     case "admin-technical":
     case "admin-formulas":
     case "admin-products":
+    case "admin-product-definitions":
     case "admin-commercial":
     case "admin-offering":
     case "admin-company":

@@ -29,6 +29,7 @@ export type OperatorInboxLaneKind =
   | "available_needs_provider"
   | "waiting_operator"
   | "waiting_dependencies"
+  | "blocked_no_executor"
   | "blocked_material";
 
 export type OperatorInboxTaskItem = {
@@ -67,6 +68,7 @@ export type OperatorTaskInboxProjection = {
     availableNeedsProvider: number;
     waitingOperator: number;
     waitingDependencies: number;
+    blockedNoExecutor: number;
     blockedMaterial: number;
   };
   inProgressMine: readonly OperatorInboxTaskItem[];
@@ -74,6 +76,7 @@ export type OperatorTaskInboxProjection = {
   availableNeedsProvider: readonly OperatorInboxTaskItem[];
   waitingOperator: readonly OperatorInboxTaskItem[];
   waitingDependencies: readonly OperatorInboxTaskItem[];
+  blockedNoExecutor: readonly OperatorInboxTaskItem[];
   blockedMaterial: readonly OperatorInboxTaskItem[];
   displayOrderNote: string;
 };
@@ -152,6 +155,7 @@ export function projectOperatorTaskInbox(input: {
   const waitingDependencies = sorted.filter(
     (item) => item.lane === "waiting_dependencies",
   );
+  const blockedNoExecutor = sorted.filter((item) => item.lane === "blocked_no_executor");
   const blockedMaterial = sorted.filter((item) => item.lane === "blocked_material");
 
   return {
@@ -166,6 +170,7 @@ export function projectOperatorTaskInbox(input: {
       availableNeedsProvider: availableNeedsProvider.length,
       waitingOperator: waitingOperator.length,
       waitingDependencies: waitingDependencies.length,
+      blockedNoExecutor: blockedNoExecutor.length,
       blockedMaterial: blockedMaterial.length,
     },
     inProgressMine,
@@ -173,6 +178,7 @@ export function projectOperatorTaskInbox(input: {
     availableNeedsProvider,
     waitingOperator,
     waitingDependencies,
+    blockedNoExecutor,
     blockedMaterial,
     displayOrderNote: OPERATOR_INBOX_DISPLAY_ORDER_NOTE,
   };
@@ -206,7 +212,9 @@ function classifyInboxTask(input: {
     return null;
   }
 
-  if (!task.canClaimStart && task.assignedExecutor && task.assignedExecutor.id !== currentOperatorId) {
+  const nobodyEligible = eligibility !== null && task.eligibleExecutors.length === 0;
+
+  if (!nobodyEligible && !task.canClaimStart && task.assignedExecutor && task.assignedExecutor.id !== currentOperatorId) {
     return null;
   }
 
@@ -216,17 +224,21 @@ function classifyInboxTask(input: {
     people,
     eligibility,
   );
-  if (eligibilityBlock !== null) {
+  if (!nobodyEligible && eligibilityBlock !== null) {
     return null;
   }
 
-  if (task.canClaimStart) {
+  if (!nobodyEligible && task.canClaimStart) {
     return toInboxItem(input, "available_ready");
   }
 
   const depsDone = dependenciesCompleted(task, byId);
   if (!depsDone) {
     return toInboxItem(input, "waiting_dependencies");
+  }
+
+  if (nobodyEligible) {
+    return toInboxItem(input, "blocked_no_executor");
   }
 
   if (task.startBlockReason === "active_work_elsewhere") {

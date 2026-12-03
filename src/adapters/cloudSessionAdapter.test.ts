@@ -14,6 +14,7 @@ describe("presentCloudSession", () => {
     expect(presentCloudSession({})).toEqual({
       mode: "single_plane",
       authConfigured: true,
+      platformOperator: false,
       user: null,
       organization: null,
       memberships: [],
@@ -54,6 +55,7 @@ describe("presentCloudSession", () => {
     expect(presented).toEqual({
       mode: "cloud",
       authConfigured: true,
+      platformOperator: false,
       user: { email: "owner@example.test" },
       organization: {
         organizationId: "org:a",

@@ -79,6 +79,7 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
     "available_ready",
     "available_needs_provider",
     "waiting_dependencies",
+    "blocked_no_executor",
     "blocked_material",
   ];
   const laneGroups = laneOrder
@@ -94,6 +95,7 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
   const needsProviderCount = tasks.filter((task) => task.lane === "available_needs_provider").length;
   const waitingCount = tasks.filter((task) => task.lane === "waiting_dependencies").length;
   const blockedCount = tasks.filter((task) => task.lane === "blocked_material").length;
+  const noExecutorCount = tasks.filter((task) => task.lane === "blocked_no_executor").length;
   const displayOrderNote = inbox.data?.displayOrderNote ?? null;
   const sessionKnown = session.status === "success";
   const candidatesPending = candidates.status !== "success" && people.length === 0;
@@ -256,8 +258,10 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
               </div>
               <aside className="atelier-identify__aside">
                 <p className="atelier-identify__kicker">Identificare</p>
-                <p>PIN-ul confirmă persoana. Lista nu pornește lucrul.</p>
-                <p>După identificare continui cu operația aleasă.</p>
+                <ol>
+                  <li>PIN-ul confirmă persoana. Lista nu pornește lucrul.</li>
+                  <li>După identificare vezi ce poți executa, ce este blocat și ce așteaptă.</li>
+                </ol>
                 {returnTo ? (
                   <p>
                     <a className="text-link" href={returnTo}>
@@ -294,6 +298,7 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
                   <span>{needsProviderCount} necesită alocare</span>
                 ) : null}
                 {waitingCount > 0 ? <span>{waitingCount} așteaptă dependențe</span> : null}
+                {noExecutorCount > 0 ? <span>{noExecutorCount} fără persoană eligibilă</span> : null}
                 {blockedCount > 0 ? <span>{blockedCount} material blocant</span> : null}
               </>
             ) : (

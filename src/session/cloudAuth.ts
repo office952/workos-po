@@ -96,6 +96,7 @@ export function resolveCloudAuthGate(input: {
   authConfigured: boolean;
   user: CloudUserPresentation | null;
   organization: CloudOrganizationPresentation | null;
+  platformOperator?: boolean;
   sessionExpired: boolean;
 }): CloudBootDecision {
   if (!input.ready) {
@@ -110,7 +111,7 @@ export function resolveCloudAuthGate(input: {
   if (input.authConfigured === false) {
     return "auth_config_missing";
   }
-  if (input.user && input.organization) {
+  if (input.user && (input.organization || input.platformOperator)) {
     return "authenticated";
   }
   if (input.sessionExpired) {

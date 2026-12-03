@@ -277,6 +277,15 @@ export function presentRouteChrome(route: AppRoute): RouteChrome {
         title: "Produse oferite",
         lead: "Alege ce produse apar în catalogul pentru lucrări noi. Ofertele și lucrările vechi rămân deschise.",
       };
+    case "admin-product-definitions":
+      return {
+        contextLabel: "Administrare",
+        currentHref: "/admin/definitii-produs",
+        workspace: "admin",
+        eyebrow: "Administrare",
+        title: "Definiții de produs",
+        lead: "Definești un produs din componentele pe care motorul le calculează deja.",
+      };
     case "admin-access":
       return {
         contextLabel: "Administrare",

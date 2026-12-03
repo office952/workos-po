@@ -831,6 +831,7 @@ export type InboxTaskLane =
   | "available_needs_provider"
   | "waiting_operator"
   | "waiting_dependencies"
+  | "blocked_no_executor"
   | "blocked_material";
 
 export type InboxTaskTransport = {

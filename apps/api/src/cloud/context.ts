@@ -21,6 +21,7 @@ export type ApiEnv = {
     controlPlane?: ControlPlane;
     runtimeRegistry?: RuntimeRegistry;
     cloudUser?: CloudUser;
+    platformOperator?: boolean;
     membership?: CloudMembership;
     organization?: CloudOrganization;
     planeDescriptor?: OperationalPlaneDescriptor;

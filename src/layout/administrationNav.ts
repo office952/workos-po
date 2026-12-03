@@ -20,6 +20,7 @@ export type AdministrationRailId =
   | "technical"
   | "formulas"
   | "products"
+  | "product-definitions"
   | "access"
   | "people"
   | "workcenters"
@@ -98,6 +99,13 @@ const ADMINISTRATION_DOMAINS: readonly DomainDefinition[] = [
         label: "Produse oferite",
         href: "/admin/products",
         purpose: "Alege produsele care apar pentru lucrări noi.",
+        writeCapability: "org.settings.manage",
+      },
+      {
+        id: "product-definitions",
+        label: "Definiții de produs",
+        href: "/admin/definitii-produs",
+        purpose: "Creează o familie nouă din componentele cunoscute de motor.",
         writeCapability: "org.settings.manage",
       },
       {

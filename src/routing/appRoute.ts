@@ -27,6 +27,7 @@ export type AppRoute =
   | { name: "admin-technical" }
   | { name: "admin-formulas" }
   | { name: "admin-products" }
+  | { name: "admin-product-definitions" }
   | { name: "admin-access" }
   | { name: "admin-people" }
   | { name: "admin-person"; personId: string }
@@ -145,6 +146,9 @@ export function parseAppRoute(pathname: string): AppRoute {
   }
   if (pathname === "/admin/products") {
     return { name: "admin-products" };
+  }
+  if (pathname === "/admin/definitii-produs") {
+    return { name: "admin-product-definitions" };
   }
   if (pathname === "/admin/access") {
     return { name: "admin-access" };

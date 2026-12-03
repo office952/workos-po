@@ -26,6 +26,9 @@ export function rememberCloudScope(scope: string | null): void {
 }
 
 export function cloudSessionScope(session: CloudSessionPresentation): string | null {
+  if (session.platformOperator && session.user) {
+    return JSON.stringify(["platform", session.user.email]);
+  }
   if (!session.user || !session.organization) {
     return null;
   }

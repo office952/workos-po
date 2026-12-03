@@ -51,6 +51,18 @@ describe("presentInboxLane", () => {
     ).toBe("Așteaptă: Debitare foaie CNC");
     expect(
       presentInboxLane(task({
+        lane: "blocked_no_executor",
+        requiredCapabilityLabel: "Debitare CNC",
+        canClaimStart: false,
+      })),
+    ).toMatchObject({
+      lane: "blocked_no_executor",
+      laneLabel: "Fără persoană eligibilă",
+      reason: "Nicio persoană cu competența „Debitare CNC”.",
+      actionLabel: "Deschide operația",
+    });
+    expect(
+      presentInboxLane(task({
         lane: "blocked_material",
         materialBlockLabel: "Modul LED nu este confirmat disponibil.",
       })).reason,

@@ -178,6 +178,25 @@ async function lightingReady(mode: "DISABLED" | "REQUIRED") {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ providerId: MCH_CNC_4020_ID }),
   });
+  if (mode === "REQUIRED") {
+    const refreshed = await readBody(
+      await app.request(`/api/execution-plans/${String(backCnc.executionPlanId)}`),
+    );
+    const cut = (refreshed.executionPlan as { tasks: JsonObject[] }).tasks.find(
+      (item) => item.taskId === backCnc.taskId,
+    );
+    for (const line of (cut?.materialLines as JsonObject[] | undefined) ?? []) {
+      const confirmed = await app.request(
+        `/api/execution-tasks/${String(backCnc.taskId)}/material-readiness`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ resourceId: line.resourceId, status: "AVAILABLE" }),
+        },
+      );
+      expect(confirmed.status).toBe(200);
+    }
+  }
   expect((await startTaskAs(app, String(backCnc.taskId), cookie)).status).toBe(200);
   expect(
     (

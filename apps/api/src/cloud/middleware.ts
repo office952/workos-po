@@ -10,6 +10,7 @@ import {
   CLOUD_SESSION_COOKIE,
   type ControlPlane,
 } from "./controlPlane.js";
+import { resolvePlatformOperatorSession } from "./platformOperator.js";
 import type { ApiEnv } from "./context.js";
 import type { RuntimeRegistry } from "./runtimeRegistry.js";
 
@@ -63,8 +64,26 @@ export function requireCloudSession(): MiddlewareHandler<ApiEnv> {
     if (!controlPlane) {
       return c.json({ error: "invalid_session" }, 401);
     }
-    const resolved = controlPlane.resolveSession(getCookie(c, CLOUD_SESSION_COOKIE));
+    const rawToken = getCookie(c, CLOUD_SESSION_COOKIE);
+    const platform = resolvePlatformOperatorSession(controlPlane.db, rawToken);
+    if (c.req.path.startsWith("/api/platform/")) {
+      if (!platform.ok) {
+        const organizationSession = controlPlane.resolveSession(rawToken);
+        if (organizationSession.ok) {
+          return c.json({ error: "not_platform_operator" }, 403);
+        }
+        return c.json({ error: "invalid_session" }, 401);
+      }
+      c.set("cloudUser", platform.user);
+      c.set("platformOperator", true);
+      await next();
+      return;
+    }
+    const resolved = controlPlane.resolveSession(rawToken);
     if (!resolved.ok) {
+      if (platform.ok) {
+        return c.json({ error: "platform_scope" }, 403);
+      }
       return c.json({ error: "invalid_session" }, 401);
     }
     const organization = controlPlane.getOrganization(

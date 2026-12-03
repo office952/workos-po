@@ -12,28 +12,28 @@ NO PARALLEL PRODUCT TRUTH
 
 ## Current status (2026-12-01)
 
-R00 is integrated on `main` by PR #144. The merge commit is `56b23d8dabea5577111d35fc35dce53b20c9b623`. R01 is the authorized stabilization candidate on `feat/r01-product-stabilization`. It is not merged. Acceptance of Waves 0–5 and Master Product Baseline V1 stays limited as recorded on 2026-11-30. This is not production certification, not a real-company pilot, and not SaaS launch.
+R00 is integrated on `main` by PR #144. R01 is integrated on `main` by PR #145. The merge commit is `7ce024ce8c3214f54ff2007c39333288577d756e`. R02 and R03 are published together on `feat/autonomous-business-platform` for independent review and are not integrated. Acceptance of Waves 0–5 and Master Product Baseline V1 stays limited as recorded on 2026-11-30. This is not production certification, not a real-company pilot, and not SaaS launch.
 
 ```text
-MAIN = 56b23d8dabea5577111d35fc35dce53b20c9b623
+MAIN = 7ce024ce8c3214f54ff2007c39333288577d756e
 WAVES_0_5 = OWNER_ACCEPTED / INTEGRATED_ON_MAIN (PR #144)
 MASTER_PRODUCT_BASELINE_V1 = OWNER_ACCEPTED_WITH_LIMITATIONS
 GENERAL_AUDIT_PHASE = CLOSED_WITH_LIMITATIONS
 R00 = INTEGRATED_ON_MAIN
-R01 = PRODUCT_STABILIZATION / IN_EXECUTION / NOT_MERGED
-R02 = CUSTOMER_AUTONOMY / PROPOSED / NOT_AUTHORIZED
-R03 = SMART_MODULARITY / PROPOSED / NOT_AUTHORIZED
-R04 = SAAS_PRODUCTION_FOUNDATION / PROPOSED / NOT_AUTHORIZED
+R01 = INTEGRATED_ON_MAIN
+R02_R03 = PUBLISHED_FOR_INDEPENDENT_REVIEW / NOT_INTEGRATED / VISUAL_ACCEPTANCE_OPEN
+R04_PLAN = PREPARED / IMPLEMENTATION_NOT_AUTHORIZED
+R04 = SAAS_PRODUCTION_FOUNDATION / NOT_AUTHORIZED
 R05 = FIRST_REAL_COMPANY_PILOT / NOT_AUTHORIZED
 R06 = COMMERCIAL_LAUNCH / NOT_AUTHORIZED
 R07 = PRODUCT_EXPANSION / NOT_AUTHORIZED
 PILOT_GATE_A = HOLD
 PILOT_GATE_B = HOLD
 DEPLOY_PRODUCTION = HOLD / NOT_AUTHORIZED
-NEXT_IMPLEMENTATION = R01_CANDIDATE
+MERGE = NO
 ```
 
-R01 scope is F-001, F-004, F-007 and F-013. R02 and later initiatives stay separate.
+R02 and R03 stay one vertical on `feat/autonomous-business-platform` and are not integrated on main. A platform operator, distinct from an organization role, can provision an organization in the product. That organization published a flat Forex panel through the studio and carried it through configuration, quote, acceptance, order, execution and production completion. The issued quote was not rewritten when the definition gained a later version. Sheet cutting now freezes the material the component calculation already required, so a required material check can block that operation until the material is confirmed. Public signup, billing, hosted TLS, a commercial-only lifecycle, and a claim that any industrial product can be defined stay outside this execution. The local Pilot Readiness journey on this candidate passed 214 of 214 checks. F-002, F-019 and F-020 are operated locally. F-011 is resolved and verified. The Owner accepted continuation on the current functional and structural direction. Final visual acceptance stays open, and the same pages were not rebuilt again. On 2026-12-01 the closure suite passed: domain 981 of 981, API 879 passed and 1 skipped, frontend 1505 of 1505. The 4 EUR figure is the Forex sheet purchase line, not labor, machine time, waste, or a full production cost. Cutting on an active workcenter with no machine, and the changed canonical quote fingerprints, are explained in `docs/architecture/PLATFORM_AND_PRODUCT_DEFINITIONS_V1.md`. An organization definition can select only component types the engine already calculates. R04 has a preparation plan and no implementation: `docs/architecture/R04_CONTINUATION_PLAN_V1.md`. Skill flexibility (D-002), a commercial-only lifecycle (D-003) and disabled-module history (D-009) stay open decisions.
 
 ## Previous status (2026-11-30)
 
