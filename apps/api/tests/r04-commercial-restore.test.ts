@@ -117,6 +117,9 @@ describe("R04 quote through restored production", () => {
     const uploadedBody = await bodyOf(uploaded);
     expect(uploaded.status, JSON.stringify(uploadedBody)).toBe(201);
     const attachmentId = String((uploadedBody.attachment as Json).attachmentId);
+    const earlyDownload = `/api/requests/${encodeURIComponent(requestId)}/attachments/${encodeURIComponent(attachmentId)}/download`;
+    const earlyForeign = await fixture.app.request(earlyDownload, { headers: { cookie: beta } });
+    expect(earlyForeign.status).not.toBe(200);
 
     const preview = await send(fixture, "POST", `/api/products/${CANONICAL_PRODUCT_CODE}/preview`, alpha, { values });
     expect(preview.status, JSON.stringify(preview.body)).toBe(200);
