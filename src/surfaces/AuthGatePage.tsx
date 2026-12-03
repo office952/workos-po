@@ -27,13 +27,15 @@ type AuthGatePageProps = {
 };
 
 export function AuthGatePage({ kind, returnPath = "/" }: AuthGatePageProps) {
-  const { login, refresh, sessionExpired } = useCloudSession();
+  const { login, completeSecondFactor, refresh, sessionExpired } = useCloudSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [choices, setChoices] = useState<CloudMembershipPresentation[] | null>(null);
   const [organizationId, setOrganizationId] = useState("");
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
   const [power, setPower] = useState(() => {
     const preference = readColorSchemePreference();
     const prefersDark =
@@ -46,7 +48,7 @@ export function AuthGatePage({ kind, returnPath = "/" }: AuthGatePageProps) {
   const [sceneFit, setSceneFit] = useState<"scaled" | "reflow">("scaled");
   const [detailTier, setDetailTier] = useState<"full" | "high" | "medium" | "low" | "essential">("full");
   const [sceneScale, setSceneScale] = useState(1);
-  const expiredNotice = kind === "session_expired" || sessionExpired;
+  const expiredNotice = challengeToken === null && (kind === "session_expired" || sessionExpired);
   const scene = power ? "night" : "day";
   const resolvedAccess: AuthAccessMode =
     kind === "session_expired" && accessMode === "idle" ? "societate" : accessMode;
@@ -115,7 +117,30 @@ export function AuthGatePage({ kind, returnPath = "/" }: AuthGatePageProps) {
     setBusy(true);
     setError(null);
     try {
+      if (challengeToken) {
+        const completed = await completeSecondFactor(challengeToken, mfaCode);
+        if (completed.ok) {
+          setMfaCode("");
+          setChallengeToken(null);
+          setPassword("");
+          const landing = resolvePostAuthenticationPath(window.location.pathname, window.location.search);
+          const current = `${window.location.pathname}${window.location.search}`;
+          if (landing !== current) {
+            navigate(landing, "replace");
+          }
+          return;
+        }
+        setError(loginErrorLabel(completed.error));
+        return;
+      }
       const result = await login(email, password, choices ? organizationId : undefined);
+      if (!result.ok && "mfaRequired" in result && result.mfaRequired) {
+        setChallengeToken(result.challengeToken);
+        setAccessMode((mode) => (mode === "idle" ? "societate" : mode));
+        setPassword("");
+        setMfaCode("");
+        return;
+      }
       if (result.ok) {
         setPassword("");
         setChoices(null);
@@ -155,6 +180,8 @@ export function AuthGatePage({ kind, returnPath = "/" }: AuthGatePageProps) {
     setAccessMode("idle");
     setError(null);
     setChoices(null);
+    setChallengeToken(null);
+    setMfaCode("");
   }
 
   return (
@@ -221,6 +248,9 @@ export function AuthGatePage({ kind, returnPath = "/" }: AuthGatePageProps) {
             void refresh();
           }}
           onCloseAccess={closeAccess}
+          challengeActive={challengeToken !== null}
+          code={mfaCode}
+          onCode={setMfaCode}
         />
         </div>
       </main>

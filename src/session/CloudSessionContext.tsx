@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  completeCloudSecondFactor,
   fetchCloudSession,
   loginCloud,
   logoutCloud,
@@ -54,6 +55,7 @@ type CloudSessionState = CloudSessionPresentation & {
     password: string,
     organizationId?: string,
   ) => Promise<CloudLoginPresentation>;
+  completeSecondFactor: (challengeToken: string, code: string) => Promise<CloudLoginPresentation>;
   logout: () => Promise<void>;
   switchOrganization: (organizationId: string) => Promise<CloudLoginPresentation>;
   refresh: () => Promise<void>;
@@ -175,6 +177,21 @@ export function CloudSessionProvider({ children }: { children: ReactNode }) {
         applySession(result.session);
         setUnavailable(false);
         setSessionExpired(false);
+      } else if ("mfaRequired" in result && result.mfaRequired) {
+        setSessionExpired(false);
+      }
+      return result;
+    },
+    [applySession],
+  );
+
+  const completeSecondFactor = useCallback(
+    async (challengeToken: string, code: string) => {
+      const result = await completeCloudSecondFactor(challengeToken, code);
+      if (result.ok) {
+        applySession(result.session);
+        setUnavailable(false);
+        setSessionExpired(false);
       }
       return result;
     },
@@ -216,11 +233,12 @@ export function CloudSessionProvider({ children }: { children: ReactNode }) {
       unavailable,
       sessionExpired,
       login,
+      completeSecondFactor,
       logout,
       switchOrganization,
       refresh,
     }),
-    [session, ready, unavailable, sessionExpired, login, logout, switchOrganization, refresh],
+    [session, ready, unavailable, sessionExpired, login, completeSecondFactor, logout, switchOrganization, refresh],
   );
 
   return <CloudSessionContext.Provider value={value}>{children}</CloudSessionContext.Provider>;

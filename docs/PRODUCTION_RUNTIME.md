@@ -63,7 +63,7 @@ Safe examples only. Never commit secrets or real Cloud paths.
 | `WORKOS_BACKUP_ROOT` | Backup destination **outside** the Cloud root |
 | `WORKOS_PUBLIC_ORIGIN` | Required production Cloud public origin. Must be a normalized `https://` origin with no path, query, hash, or userinfo. |
 | `WORKOS_TRUSTED_ORIGINS` | Optional extra allowed mutating origins. In production Cloud each entry must be a normalized `https://` origin. |
-| `WORKOS_STATIC_ROOT` | Built frontend directory served by the API |
+| `WORKOS_STATIC_ROOT` | Built frontend directory served by the API. A production process requires `index.html` in this directory, or in `dist` beside the API working directory. A missing file fails closed with `production_static_root_missing` before the runtime lease is taken. That check is the local process shape. It is not a public deploy. |
 | `WORKOS_TRUSTED_PROXIES` | Optional. Comma-separated exact proxy IPs (`loopback` = `127.0.0.1` and `::1`) whose `X-Forwarded-For` is honoured for the account rate limits (password reset, invitations). Unset: `X-Forwarded-For` is ignored and the TCP peer address is used (behind a proxy all clients then share the proxy's limit — stricter, never looser). With the API bound to `127.0.0.1` behind the reverse proxy, set `loopback`; the proxy must append the real client address. |
 
 `WORKOS_CLOUD_ROOT` remains external persistent storage. Real business data must not live in Git.
@@ -170,26 +170,32 @@ Offsite vendor upload is a reserved future seam. This V1 destination is a local 
 
 Preserved:
 
-- HttpOnly Cloud session cookie
-- Secure when the public origin is HTTPS
+- HttpOnly Cloud session cookie and HttpOnly operator session cookie
+- Secure on both cookies when the public origin is HTTPS
 - SameSite=Lax
+- Logout and other cookie clears repeat those attributes, including `Secure`, so the browser actually drops the hosted cookie
+- A new login revokes the session cookie presented with that request, then issues a new server-generated token
 - server-side session and active organization
 - membership enforcement
 - operator-session clear on organization switch
 - plane identity verification
 - owner-write enforcement
 
-Production Cloud mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) require `Origin` to match the normalized trusted origin set. An empty trusted set does not allow all origins.
+Production Cloud mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) require `Origin` to match the normalized trusted origin set. An empty trusted set does not allow all origins. A browser `Sec-Fetch-Site: cross-site` mutation is refused in every runtime. A missing `Sec-Fetch-Site` stays on the origin policy.
+
+Responses carry `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, a baseline `Content-Security-Policy` of `frame-ancestors 'none'`, and a locked `Permissions-Policy`. Production also sends `Cross-Origin-Resource-Policy: same-origin`. A handler that already set a stricter `Content-Security-Policy` keeps it. Unexpected failures return `{ error: "internal_error" }` and the process log records `request_failed` without the exception text.
 
 The WorkOS application is the HSTS authority. When `NODE_ENV=production` and the request is known to be HTTPS through the trusted proxy / public HTTPS origin, HSTS is applied to **all** responses: `/`, static assets, and `/api/*`.
 
-The reverse proxy must terminate TLS and forward `X-Forwarded-Proto`.
+The reverse proxy must terminate TLS and forward `X-Forwarded-Proto`. Loopback HTTP is the synthetic harness. It does not set `Secure` and it does not send HSTS. A production public origin of `http://`, or an `https://` origin whose host is `localhost`, `127.0.0.1` or `::1`, fails startup. `WORKOS_DEV_OPERATOR_BYPASS=1` fails startup unless `NODE_ENV` is `development` or `test`.
 
 ```text
 LOGIN_RATE_LIMIT_LIMITATION = PROCESS_LOCAL_IN_MEMORY
+LOGIN_RATE_LIMIT_RESTART = CLEARED
+LOGIN_RATE_LIMIT_MULTI_INSTANCE = NOT_SHARED
 ```
 
-Login lockout is per API process. It does not survive restart and is not shared across hosts. MFA and password recovery remain future customer-readiness work.
+Login lockout is per email inside the API process: five failures, then sixty seconds. Production adds a second window of twenty login attempts per fifteen minutes per client address. That production window is stored in the control-plane table `access_rate_buckets` and survives a restart of the same Cloud root. Two connections to that file share the counter. The runtime lease still allows one API process, so this is not a distributed multi-instance limiter. If the table cannot be updated, the attempt is refused. The address comes from the trusted-proxy rule. A second factor is optional per account: it is required only after that account confirms enrollment. Password recovery exists as a control-plane flow; real email delivery stays off in production.
 
 ## Provisioning
 

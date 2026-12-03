@@ -31,9 +31,11 @@ export function PlatformAdminPage() {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resumeId, setResumeId] = useState<string | null>(null);
 
   const organizations = directory.data?.organizations ?? [];
   const events = directory.data?.events ?? [];
+  const resuming = organizations.find((organization) => organization.organizationId === resumeId && canResumeOrganization(organization.status)) ?? null;
 
   async function createOrganization() {
     if (pending || !confirm || !displayName.trim() || !ownerEmail.trim() || !ownerPassword) {
@@ -54,6 +56,7 @@ export function PlatformAdminPage() {
       setMessage(body?.alreadyActive === true ? `${name} era deja activă. Nu a fost creată a doua oară.` : `${name} a fost creată. Proprietarul se poate autentifica în organizația lui.`);
       setOwnerPassword("");
       setConfirm(false);
+      setResumeId(null);
       invalidateResources("platform-organizations");
     } catch (caught) {
       setError(provisionError(caught));
@@ -91,6 +94,11 @@ export function PlatformAdminPage() {
                     <h3>{organization.displayName}</h3>
                     <p>{organization.provisionOwnerEmail ? `Proprietar · ${organization.provisionOwnerEmail}` : "Proprietar nestabilit"}</p>
                     {organization.status !== "ACTIVE" ? <p>Configurarea inițială nu este încheiată.</p> : null}
+                    {canResumeOrganization(organization.status) ? (
+                      <button type="button" className="plat-resume" onClick={() => beginResume(organization)}>
+                        Reia
+                      </button>
+                    ) : null}
                   </div>
                   <span className="plat-status" data-status={organization.status}>{organizationStatusLabel(organization.status)}</span>
                 </li>
@@ -99,8 +107,12 @@ export function PlatformAdminPage() {
           )}
         </section>
         <aside className="plat-create" aria-labelledby="platform-create">
-          <h2 id="platform-create">Organizație nouă</h2>
-          <p>O acțiune deliberată. Același nume și același proprietar nu creează o a doua organizație.</p>
+          <h2 id="platform-create">{resuming ? "Reluare" : "Organizație nouă"}</h2>
+          <p>
+            {resuming
+              ? "Aceeași denumire și același proprietar continuă organizația rămasă incompletă. Nu se creează a doua."
+              : "O acțiune deliberată. Același nume și același proprietar nu creează o a doua organizație."}
+          </p>
           {message ? <div className="plat-note"><InlineAlert tone="success" title="Rezultat">{message}</InlineAlert></div> : null}
           {error ? <div className="plat-note"><InlineAlert tone="error" title="Provisionarea nu s-a încheiat">{error}</InlineAlert></div> : null}
           <form
@@ -124,9 +136,18 @@ export function PlatformAdminPage() {
             </label>
             <label className="plat-confirm">
               <input type="checkbox" checked={confirm} onChange={(event) => setConfirm(event.target.checked)} />
-              <span>Confirm că aceasta este o organizație nouă, nu o companie deja existentă.</span>
+              <span>
+                {resuming
+                  ? "Confirm că reiau configurarea acestei organizații, fără să creez alta."
+                  : "Confirm că aceasta este o organizație nouă, nu o companie deja existentă."}
+              </span>
             </label>
-            <Button type="submit" disabled={pending || !confirm}>Creează organizația</Button>
+            <Button type="submit" disabled={pending || !confirm}>{resuming ? "Reia configurarea" : "Creează organizația"}</Button>
+            {resuming ? (
+              <button type="button" className="plat-resume" onClick={cancelResume}>
+                Anulează reluarea
+              </button>
+            ) : null}
           </form>
         </aside>
       </div>
@@ -155,6 +176,25 @@ export function PlatformAdminPage() {
       </section>
     </section>
   );
+
+  function beginResume(organization: OrganizationRow) {
+    setResumeId(organization.organizationId);
+    setDisplayName(organization.displayName);
+    setOwnerEmail(organization.provisionOwnerEmail ?? "");
+    setOwnerPassword("");
+    setConfirm(false);
+    setMessage(null);
+    setError(null);
+  }
+
+  function cancelResume() {
+    setResumeId(null);
+    setDisplayName("");
+    setOwnerEmail("");
+    setOwnerPassword("");
+    setConfirm(false);
+    setError(null);
+  }
 }
 
 async function loadPlatformDirectory(): Promise<{ organizations: OrganizationRow[]; events: EventRow[] }> {
@@ -217,6 +257,10 @@ function formatWhen(value: string): string {
     return "Moment necunoscut";
   }
   return new Intl.DateTimeFormat("ro-RO", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function canResumeOrganization(status: string): boolean {
+  return status === "PROVISIONING" || status === "FAILED_RETRYABLE";
 }
 
 function organizationStatusLabel(status: string): string {

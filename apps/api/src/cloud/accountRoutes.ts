@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { deleteCookie, getCookie } from "hono/cookie";
+import { getCookie } from "hono/cookie";
 import {
   acceptInvitation,
   accountSecurity,
@@ -14,10 +14,21 @@ import {
   revokeUserSessions,
 } from "./accessLifecycle.js";
 import { clientAddress } from "./clientAddress.js";
+import {
+  beginSecondFactorEnrollment,
+  confirmSecondFactorEnrollment,
+  confirmedSecondFactor,
+  consumeOpenLoginChallenges,
+  MfaFlowError,
+  revokeOwnSecondFactor,
+  secondFactorPresentation,
+  startLoginChallenge,
+} from "./mfa.js";
+import { resolvePlatformOperatorSession } from "./platformOperator.js";
 import { CLOUD_SESSION_COOKIE } from "./controlPlane.js";
 import { getControlPlane, type ApiEnv } from "./context.js";
 import { linkBuilder } from "./organizationAccessRoutes.js";
-import { roleCapabilityPresentation, setCloudSessionCookie } from "./routes.js";
+import { clearSessionCookie, roleCapabilityPresentation, setCloudSessionCookie } from "./routes.js";
 import { OPERATOR_SESSION_COOKIE } from "../operator/store.js";
 
 const REASONS: Record<string, string> = {
@@ -47,8 +58,28 @@ async function body(c: Context<ApiEnv>): Promise<Record<string, unknown>> {
 function currentSession(c: Context<ApiEnv>) {
   const controlPlane = getControlPlane(c);
   if (!controlPlane) return null;
-  const resolved = controlPlane.resolveSession(getCookie(c, CLOUD_SESSION_COOKIE));
-  return resolved.ok ? { controlPlane, ...resolved } : null;
+  const raw = getCookie(c, CLOUD_SESSION_COOKIE);
+  const resolved = controlPlane.resolveSession(raw);
+  if (resolved.ok) {
+    return {
+      controlPlane,
+      user: resolved.user,
+      session: resolved.session,
+      sessionId: resolved.session.sessionId,
+      platformSessionId: null as string | null,
+    };
+  }
+  const platform = resolvePlatformOperatorSession(controlPlane.db, raw);
+  if (!platform.ok) {
+    return null;
+  }
+  return {
+    controlPlane,
+    user: platform.user,
+    session: null,
+    sessionId: null as string | null,
+    platformSessionId: platform.session.sessionId,
+  };
 }
 
 export { PUBLIC_ACCOUNT_PATHS } from "./publicPaths.js";
@@ -75,7 +106,13 @@ export function registerAccountRoutes(app: Hono<ApiEnv>): void {
       sessionUser: session?.user ?? null,
     });
     if (!result.ok) return c.json({ error: result.error, reasons: [reason(result.error)] }, result.status);
-    deleteCookie(c, OPERATOR_SESSION_COOKIE, { path: "/" });
+    clearSessionCookie(c, OPERATOR_SESSION_COOKIE);
+    if (confirmedSecondFactor(controlPlane.db, result.value.user.userId)) {
+      controlPlane.revokeSession(result.value.rawSessionToken);
+      const challenge = startLoginChallenge(controlPlane.db, result.value.user.userId, result.value.organizationId);
+      if (!challenge) return c.json({ error: "mfa_key_unavailable" }, 503);
+      return c.json({ mfaRequired: true, challengeToken: challenge.challengeToken, expiresAt: challenge.expiresAt });
+    }
     setCloudSessionCookie(c, result.value.rawSessionToken);
     const organization = controlPlane.getOrganization(result.value.organizationId);
     const membership = controlPlane.getActiveMembership(result.value.user.userId, result.value.organizationId);
@@ -115,10 +152,19 @@ export function registerAccountRoutes(app: Hono<ApiEnv>): void {
     const controlPlane = getControlPlane(c);
     if (!controlPlane) return c.json({ error: "cloud_disabled" }, 404);
     const payload = await body(c);
-    const result = await completePasswordReset(controlPlane, { token: payload.token, newPassword: payload.newPassword, ip: clientIp(c) });
+    const result = await completePasswordReset(controlPlane, {
+      token: payload.token,
+      newPassword: payload.newPassword,
+      ip: clientIp(c),
+      hooks: {
+        beforeCommit(userId) {
+          consumeOpenLoginChallenges(controlPlane.db, userId);
+        },
+      },
+    });
     if (!result.ok) return c.json({ error: result.error, reasons: [reason(result.error)] }, result.status);
-    deleteCookie(c, CLOUD_SESSION_COOKIE, { path: "/" });
-    deleteCookie(c, OPERATOR_SESSION_COOKIE, { path: "/" });
+    clearSessionCookie(c, CLOUD_SESSION_COOKIE);
+    clearSessionCookie(c, OPERATOR_SESSION_COOKIE);
     return c.body(null, 204);
   });
 
@@ -135,20 +181,83 @@ export function registerAccountRoutes(app: Hono<ApiEnv>): void {
     if (!session) return c.json({ error: "invalid_session" }, 401);
     const env = c.get("env") ?? process.env;
     return c.json({
-      ...accountSecurity(session.controlPlane, { user: session.user, sessionId: session.session.sessionId }),
+      ...accountSecurity(session.controlPlane, { user: session.user, sessionId: session.sessionId ?? "" }),
       emailDeliveryAvailable: configuredAccessMessageSender(env) !== null,
+      secondFactor: secondFactorPresentation(session.controlPlane.db, session.user.userId),
     });
+  });
+
+  app.post("/api/account/second-factor/enrollment", async (c) => {
+    const session = currentSession(c);
+    if (!session) return c.json({ error: "invalid_session" }, 401);
+    try {
+      const payload = await body(c);
+      const started = await beginSecondFactorEnrollment(session.controlPlane, {
+        userId: session.user.userId,
+        email: session.user.email,
+        currentPassword: typeof payload.currentPassword === "string" ? payload.currentPassword : "",
+        env: c.get("env") ?? process.env,
+      });
+      return c.json(started);
+    } catch (error) {
+      if (error instanceof MfaFlowError) return c.json({ error: error.code }, error.status as 401 | 409 | 429 | 503);
+      throw error;
+    }
+  });
+
+  app.post("/api/account/second-factor/confirm", async (c) => {
+    const session = currentSession(c);
+    if (!session) return c.json({ error: "invalid_session" }, 401);
+    try {
+      const payload = await body(c);
+      const confirmed = confirmSecondFactorEnrollment(session.controlPlane, {
+        userId: session.user.userId,
+        email: session.user.email,
+        code: typeof payload.code === "string" ? payload.code : "",
+        sessionId: session.sessionId,
+        platformSessionId: session.platformSessionId,
+        env: c.get("env") ?? process.env,
+      });
+      return c.json(confirmed);
+    } catch (error) {
+      if (error instanceof MfaFlowError) return c.json({ error: error.code }, error.status as 401 | 409 | 429 | 503);
+      throw error;
+    }
+  });
+
+  app.post("/api/account/second-factor/revoke", async (c) => {
+    const session = currentSession(c);
+    if (!session) return c.json({ error: "invalid_session" }, 401);
+    try {
+      const payload = await body(c);
+      await revokeOwnSecondFactor(session.controlPlane, {
+        userId: session.user.userId,
+        email: session.user.email,
+        currentPassword: typeof payload.currentPassword === "string" ? payload.currentPassword : "",
+        sessionId: session.sessionId,
+        platformSessionId: session.platformSessionId,
+      });
+      return c.json({ revoked: true });
+    } catch (error) {
+      if (error instanceof MfaFlowError) return c.json({ error: error.code }, error.status as 401 | 409 | 429 | 503);
+      throw error;
+    }
   });
 
   app.post("/api/account/password", async (c) => {
     const session = currentSession(c);
-    if (!session) return c.json({ error: "invalid_session", reasons: [reason("invalid_session")] }, 401);
+    if (!session?.session) return c.json({ error: "invalid_session", reasons: [reason("invalid_session")] }, 401);
     const payload = await body(c);
     const result = await changePassword(session.controlPlane, {
       user: session.user,
       session: session.session,
       currentPassword: payload.currentPassword,
       newPassword: payload.newPassword,
+      hooks: {
+        beforeCommit() {
+          consumeOpenLoginChallenges(session.controlPlane.db, session.user.userId);
+        },
+      },
     });
     if (!result.ok) return c.json({ error: result.error, reasons: [reason(result.error)] }, result.status);
     // C1: the old cookie is dead (revoked); the current device continues on the new token.
@@ -158,7 +267,7 @@ export function registerAccountRoutes(app: Hono<ApiEnv>): void {
 
   app.post("/api/account/sessions/revoke-others", (c) => {
     const session = currentSession(c);
-    if (!session) return c.json({ error: "invalid_session" }, 401);
+    if (!session?.session) return c.json({ error: "invalid_session" }, 401);
     const revoked = session.controlPlane.runImmediateTransaction(() => {
       const count = revokeUserSessions(session.controlPlane.db, session.user.userId, session.session.sessionId);
       appendAccessEvent(session.controlPlane.db, { organizationId: null, actorUserId: session.user.userId, subjectUserId: session.user.userId, action: "session.revoked_others", detail: { count } });

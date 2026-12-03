@@ -166,6 +166,34 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .acct-codes {
+    grid-template-columns: 1fr;
+  }
+}
+
+.acct-codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acct-codes li {
+  font-family: ui-monospace, Consolas, monospace;
+  letter-spacing: 0.04em;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+}
+
+.acct-secret {
+  font-family: ui-monospace, Consolas, monospace;
+  word-break: break-all;
+}
+
+@media (max-width: 767px) {
   .acct-card {
     padding: 16px;
   }

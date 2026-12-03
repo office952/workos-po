@@ -10,6 +10,7 @@ export const OPS_EVENTS = [
   "backup_failed",
   "restore_validated",
   "restore_failed",
+  "request_failed",
 ] as const;
 
 export type OpsEvent = (typeof OPS_EVENTS)[number];

@@ -17,6 +17,7 @@ import type { RuntimeRegistry } from "./runtimeRegistry.js";
 const PUBLIC_PATHS = new Set([
   "/api/health",
   "/api/ready",
+  "/api/diagnostics",
   "/api/cloud/login",
   "/api/cloud/session",
   "/api/cloud/logout",

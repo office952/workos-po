@@ -14,6 +14,7 @@ import {
 } from "./cloud/middleware.js";
 import { registerOrganizationAccessRoutes } from "./cloud/organizationAccessRoutes.js";
 import { enforceScopedRolePolicy } from "./cloud/routePolicy.js";
+import { organizationRolesV1Enabled } from "./cloud/rolesFlag.js";
 import { registerAccountRoutes } from "./cloud/accountRoutes.js";
 import {
   createRuntimeRegistry,
@@ -44,12 +45,17 @@ import {
   HEALTH_SERVICE_NAME,
   type HealthResponse,
 } from "./ops/contract.js";
+import { applyBaselineSecurityHeaders, publicRequestErrorCode } from "./ops/httpSecurity.js";
+import { opsLog } from "./ops/log.js";
 import {
   assertProductionCloudPublicOrigin,
+  crossSiteMutation,
+  hostedPublicOrigin,
   mutatingOriginAllowed,
   PRODUCTION_HSTS_VALUE,
   shouldSendHsts,
 } from "./ops/origin.js";
+import { SECOND_FACTOR_STATUS } from "./ops/secondFactor.js";
 import { evaluateReadiness } from "./ops/readiness.js";
 import { registerStaticSite } from "./ops/staticSite.js";
 import { registerCommercialClosureRoutes } from "./commercial/closureRoutes.js";
@@ -106,10 +112,16 @@ export function createApp(options: CreateAppOptions = {}): Hono<ApiEnv> {
 
   app.use("*", async (c, next) => {
     await next();
+    applyBaselineSecurityHeaders(c.res.headers, env);
     const proto = (c.req.header("x-forwarded-proto") ?? "").split(",")[0]?.trim();
     if (shouldSendHsts(env, proto)) {
       c.res.headers.set("Strict-Transport-Security", PRODUCTION_HSTS_VALUE);
     }
+  });
+
+  app.onError((_error, c) => {
+    opsLog("error", "request_failed", { code: publicRequestErrorCode() });
+    return c.json({ error: publicRequestErrorCode() }, 500);
   });
 
   // V1 Organization Access: no shared or browser cache for API answers (role- and
@@ -122,6 +134,9 @@ export function createApp(options: CreateAppOptions = {}): Hono<ApiEnv> {
   });
 
   app.use("/api/*", async (c, next) => {
+    if (crossSiteMutation(c.req.method, c.req.header("sec-fetch-site"))) {
+      return c.json({ error: "origin_forbidden" }, 403);
+    }
     if (
       !mutatingOriginAllowed(env, c.req.method, c.req.header("origin"), {
         cloud: Boolean(options.cloud),
@@ -173,6 +188,34 @@ export function createApp(options: CreateAppOptions = {}): Hono<ApiEnv> {
       productSystem: singlePlaneRuntime ?? c.get("productSystem"),
     });
     return c.json(body, body.status === "ready" ? 200 : 503);
+  });
+
+  app.get("/api/diagnostics", (c) => {
+    const ready = evaluateReadiness({
+      mode: options.cloud ? "cloud" : "single_plane",
+      cloudRoot: options.cloud?.controlPlane.cloudRoot,
+      controlPlane: options.cloud?.controlPlane,
+      productSystem: singlePlaneRuntime ?? c.get("productSystem"),
+    });
+    const runtime =
+      env.NODE_ENV === "production" ? "production" : env.NODE_ENV === "test" ? "test" : "development";
+    return c.json(
+      {
+        status: ready.status,
+        service: ready.service,
+        apiContractId: ready.apiContractId,
+        mode: ready.mode,
+        checks: ready.checks,
+        security: {
+          runtime,
+          hostedOrigin: hostedPublicOrigin(env),
+          secondFactor: SECOND_FACTOR_STATUS,
+          organizationRoles: organizationRolesV1Enabled(env) ? "enabled" : "inactive",
+          loginRateLimit: "local_persistent",
+        },
+      },
+      ready.status === "ready" ? 200 : 503,
+    );
   });
 
   registerCloudRoutes(app);

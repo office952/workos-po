@@ -105,9 +105,25 @@ export function maskEmail(email: string): string {
 }
 
 const rateWindows = new Map<string, number[]>();
-/** Small in-memory limiter (single API process holds the runtime lease). */
-export function accessRateLimited(key: string, max: number, windowMs: number): boolean {
-  const now = Date.now();
+
+/**
+ * Fixed-window limiter. With a control-plane database the counter is atomic and
+ * survives a process restart on the same Cloud root. Two connections to that
+ * file share the counter. A second API instance is still refused by the runtime
+ * lease, so this is not distributed multi-instance limiting.
+ * If the persistent store throws, the attempt is refused.
+ * Without a database the counter stays in this process and is cleared on restart.
+ */
+export function accessRateLimited(
+  key: string,
+  max: number,
+  windowMs: number,
+  db?: Db,
+  now = Date.now(),
+): boolean {
+  if (db) {
+    return persistentRateLimited(db, key, max, windowMs, now);
+  }
   const hits = (rateWindows.get(key) ?? []).filter((at) => now - at < windowMs);
   if (hits.length >= max) {
     rateWindows.set(key, hits);
@@ -117,8 +133,32 @@ export function accessRateLimited(key: string, max: number, windowMs: number): b
   rateWindows.set(key, hits);
   return false;
 }
-export function resetAccessRateLimits(): void {
+
+function persistentRateLimited(db: Db, key: string, max: number, windowMs: number, now: number): boolean {
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  try {
+    const hits = db.transaction(() => {
+      db.prepare(`DELETE FROM access_rate_buckets WHERE bucket_key = ? AND window_start < ?`).run(key, windowStart);
+      const row = db
+        .prepare(
+          `INSERT INTO access_rate_buckets (bucket_key, window_start, hits)
+           VALUES (?, ?, 1)
+           ON CONFLICT(bucket_key, window_start) DO UPDATE SET hits = hits + 1
+           RETURNING hits`,
+        )
+        .get(key, windowStart) as { hits: number };
+      return row.hits;
+    })();
+    return hits > max;
+  } catch {
+    return true;
+  }
+}
+export function resetAccessRateLimits(db?: Db): void {
   rateWindows.clear();
+  if (db) {
+    db.prepare(`DELETE FROM access_rate_buckets`).run();
+  }
 }
 
 // ── Invitations ─────────────────────────────────────────────────────────────
@@ -229,7 +269,7 @@ export async function createInvitation(
   if (!EMAIL_PATTERN.test(email)) return fail("invalid_email", 400);
   const role = roleAllowedForWrite(input.role, input.env);
   if (!role.ok) return role;
-  if (accessRateLimited(`invite:${input.organizationId}`, MAX_INVITATIONS_PER_DAY, 24 * 60 * 60 * 1000)) {
+  if (accessRateLimited(`invite:${input.organizationId}`, MAX_INVITATIONS_PER_DAY, 24 * 60 * 60 * 1000, controlPlane.db)) {
     return fail("rate_limited", 429);
   }
   const organization = controlPlane.getOrganization(input.organizationId);
@@ -396,7 +436,7 @@ export async function acceptInvitation(
 ): Promise<AccessResult<{ user: CloudUser; organizationId: string; rawSessionToken: string; session: PlatformSessionRecord }>> {
   const row = readInvitationByToken(controlPlane.db, input.token);
   if (!usableInvitation(row)) return fail("invitation_unavailable", 410);
-  if (accessRateLimited(`accept:${row.invitation_id}`, 10, 15 * 60 * 1000)) return fail("rate_limited", 429);
+  if (accessRateLimited(`accept:${row.invitation_id}`, 10, 15 * 60 * 1000, controlPlane.db)) return fail("rate_limited", 429);
   const role = roleAllowedForWrite(row.role, input.env);
   if (!role.ok) return fail("invitation_unavailable", 410);
   const mode = input.mode === "existing" || input.mode === "new" || input.mode === "session" ? input.mode : null;
@@ -602,7 +642,7 @@ export async function requestPasswordReset(
   input: { email: unknown; ip: string; sender: AccessMessageSender | null; linkFor: (raw: string) => string },
 ): Promise<AccessResult<null>> {
   const email = typeof input.email === "string" ? normalizeEmail(input.email) : "";
-  if (accessRateLimited(`reset-ip:${input.ip}`, 20, 60 * 60 * 1000) || accessRateLimited(`reset-email:${email}`, 3, 60 * 60 * 1000)) {
+  if (accessRateLimited(`reset-ip:${input.ip}`, 20, 60 * 60 * 1000, controlPlane.db) || accessRateLimited(`reset-email:${email}`, 3, 60 * 60 * 1000, controlPlane.db)) {
     return fail("rate_limited", 429);
   }
   const user = email ? controlPlane.getUserByEmail(email) : null;
@@ -631,7 +671,7 @@ export async function ownerRequestRecovery(
   if (!membership || membership.organizationId !== input.organizationId) return fail("membership_missing", 404);
   const row = readUserCredentialRow(controlPlane.db, membership.userId);
   if (!input.sender || !row || row.status !== "ACTIVE" || !row.email_verified_at) return fail("recovery_channel_unavailable", 409);
-  if (accessRateLimited(`owner-recovery:${row.user_id}`, 3, 60 * 60 * 1000)) return fail("rate_limited", 429);
+  if (accessRateLimited(`owner-recovery:${row.user_id}`, 3, 60 * 60 * 1000, controlPlane.db)) return fail("rate_limited", 429);
   const raw = controlPlane.runImmediateTransaction(() => {
     const token = issueCredentialToken(controlPlane.db, { userId: row.user_id, purpose: "PASSWORD_RESET", via: "OWNER_REQUEST_EMAIL", issuedBy: input.actorUserId, organizationId: input.organizationId, deliveredTo: row.email });
     appendAccessEvent(controlPlane.db, { organizationId: input.organizationId, actorUserId: input.actorUserId, subjectUserId: row.user_id, subjectMembershipId: input.membershipId, action: "credential.recovery_requested", detail: { via: "OWNER_REQUEST_EMAIL" } });
@@ -671,9 +711,9 @@ function readUsableCredentialToken(db: Db, rawToken: unknown, purpose: Credentia
 
 export async function completePasswordReset(
   controlPlane: ControlPlane,
-  input: { token: unknown; newPassword: unknown; ip: string },
+  input: { token: unknown; newPassword: unknown; ip: string; hooks?: { beforeCommit?: (userId: string) => void } },
 ): Promise<AccessResult<null>> {
-  if (accessRateLimited(`reset-complete:${input.ip}`, 20, 15 * 60 * 1000)) return fail("rate_limited", 429);
+  if (accessRateLimited(`reset-complete:${input.ip}`, 20, 15 * 60 * 1000, controlPlane.db)) return fail("rate_limited", 429);
   const pre = readUsableCredentialToken(controlPlane.db, input.token, "PASSWORD_RESET");
   if (!pre) return fail("token_unavailable", 410);
   const user = controlPlane.getUser(pre.user_id);
@@ -691,6 +731,7 @@ export async function completePasswordReset(
     controlPlane.updateHashedUserPassword({ userId: current.userId, ...hashed });
     db.prepare(`UPDATE users SET password_changed_at = ? WHERE user_id = ?`).run(now, current.userId);
     const revoked = revokeUserSessions(db, current.userId);
+    input.hooks?.beforeCommit?.(current.userId);
     appendAccessEvent(db, { organizationId: null, actorUserId: current.userId, subjectUserId: current.userId, action: "credential.password_reset", detail: { via: token.issued_via, sessionsRevoked: revoked } });
     return { ok: true, value: null };
   });
@@ -701,7 +742,7 @@ export async function requestEmailVerification(
   input: { user: CloudUser; sender: AccessMessageSender | null; linkFor: (raw: string) => string },
 ): Promise<AccessResult<null>> {
   if (!input.sender) return fail("delivery_unavailable", 409);
-  if (accessRateLimited(`verify:${input.user.userId}`, 3, 60 * 60 * 1000)) return fail("rate_limited", 429);
+  if (accessRateLimited(`verify:${input.user.userId}`, 3, 60 * 60 * 1000, controlPlane.db)) return fail("rate_limited", 429);
   const raw = controlPlane.runImmediateTransaction(() =>
     issueCredentialToken(controlPlane.db, { userId: input.user.userId, purpose: "EMAIL_VERIFICATION", via: "SELF_SERVICE", issuedBy: input.user.userId, organizationId: null, deliveredTo: input.user.email }),
   );

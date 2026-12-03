@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { openProvisionedControlPlane } from "./cloud/provision.js";
@@ -7,26 +5,13 @@ import { isCloudRootConfigured, resolveCloudRoot } from "./cloud/paths.js";
 import { createRuntimeRegistry } from "./cloud/runtimeRegistry.js";
 import { opsLog } from "./ops/log.js";
 import { assertProductionCloudPublicOrigin } from "./ops/origin.js";
+import { assertProductionStaticRoot, resolveStaticRoot } from "./ops/productionShape.js";
 import {
   acquireCloudRuntimeLease,
   releaseCloudRuntimeLease,
   type CloudRuntimeLease,
 } from "./ops/runtimeLease.js";
 import { installProcessShutdown, shutdownApi } from "./serverLifecycle.js";
-
-function resolveStaticRoot(env: NodeJS.ProcessEnv): string | undefined {
-  const configured = env.WORKOS_STATIC_ROOT?.trim();
-  if (configured) {
-    return configured;
-  }
-  if (env.NODE_ENV === "production") {
-    const fallback = resolve(process.cwd(), "dist");
-    if (existsSync(fallback)) {
-      return fallback;
-    }
-  }
-  return undefined;
-}
 
 export class CloudConfigurationRequiredError extends Error {
   readonly code = "cloud_configuration_required" as const;
@@ -67,13 +52,17 @@ export function startWorkosApi(
     }
 
     const cloudRoot = resolveCloudRoot(env);
+    let staticRoot: string | undefined;
     if (env.NODE_ENV === "production") {
       try {
         assertProductionCloudPublicOrigin(env);
+        staticRoot = assertProductionStaticRoot(env);
       } catch (error) {
         settleError(error);
         return;
       }
+    } else {
+      staticRoot = resolveStaticRoot(env);
     }
 
     let lease: CloudRuntimeLease;
@@ -111,7 +100,7 @@ export function startWorkosApi(
       app = createApp({
         cloud: { controlPlane, registry },
         env,
-        staticRoot: resolveStaticRoot(env),
+        staticRoot,
       });
     } catch (error) {
       closeResources();
@@ -135,7 +124,7 @@ export function startWorkosApi(
           installProcessShutdown(server, closeResources);
         }
         opsLog("info", "api_startup", { mode: "cloud", port: info.port });
-        console.log(`workos-final-api listening on http://${info.address}:${info.port}`);
+        console.log(`workos-final-api bound ${info.address}:${info.port}`);
         resolveStart({
           hostname: String(info.address),
           port: info.port,

@@ -98,6 +98,16 @@
   overflow-wrap: anywhere;
 }
 .plat-org p { margin-top: 2px; color: var(--plat-muted); font-size: 13px; overflow-wrap: anywhere; }
+.plat-resume {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--plat-signal);
+  font: 650 13px/1.2 var(--font-sans);
+  cursor: pointer;
+  justify-self: start;
+}
 .plat-status {
   padding: 4px 8px;
   border-radius: var(--radius-badge);

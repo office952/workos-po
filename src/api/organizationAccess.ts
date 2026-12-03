@@ -57,6 +57,18 @@ export function revokeOtherSessions(): ReturnType<typeof sendJson> {
   return sendJson("POST", "/api/account/sessions/revoke-others");
 }
 
+export function beginOwnSecondFactor(currentPassword: string): ReturnType<typeof sendJson> {
+  return sendJson("POST", "/api/account/second-factor/enrollment", { currentPassword });
+}
+
+export function confirmOwnSecondFactor(code: string): ReturnType<typeof sendJson> {
+  return sendJson("POST", "/api/account/second-factor/confirm", { code });
+}
+
+export function revokeOwnSecondFactor(currentPassword: string): ReturnType<typeof sendJson> {
+  return sendJson("POST", "/api/account/second-factor/revoke", { currentPassword });
+}
+
 export function requestOwnEmailVerification(): ReturnType<typeof sendJson> {
   return sendJson("POST", "/api/account/email-verification");
 }

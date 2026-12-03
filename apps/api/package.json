@@ -29,6 +29,7 @@
     "@workos-final/domain": "workspace:*",
     "better-sqlite3": "^12.4.1",
     "hono": "^4.9.0",
+    "otpauth": "9.6.0",
     "pdf-lib": "^1.17.1"
   },
   "devDependencies": {

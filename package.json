@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:cloud": "node scripts/dev-cloud.mjs",
+    "r04:review": "node scripts/r04-review-runtime.mjs",
     "dev:canonical": "node scripts/reclaim-dev-ports.mjs && vite",
     "ports:reclaim": "node scripts/reclaim-dev-ports.mjs",
     "build": "tsc -b && vite build",

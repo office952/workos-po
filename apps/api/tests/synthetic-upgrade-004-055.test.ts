@@ -87,6 +87,10 @@ describe("synthetic upgrade from the R01 schema", () => {
       `INSERT INTO organizations (organization_id, slug, display_name, status, created_at, updated_at)
        VALUES ('org-historical', 'istoric', 'Organizație istorică', 'ACTIVE', '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z')`,
     ).run();
+    control.prepare(
+      `INSERT INTO users (user_id, email, password_hash, password_salt, kdf, status, created_at, updated_at)
+       VALUES ('user-historical', 'istoric@example.test', x'00', x'01', 'scrypt', 'ACTIVE', '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z')`,
+    ).run();
     applyControlFiles(control, listControlPlaneMigrationFiles());
     control.close();
     const controlRestarted = new Database(controlPath);
@@ -96,6 +100,15 @@ describe("synthetic upgrade from the R01 schema", () => {
     expect(
       controlRestarted.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'platform_operators'").get(),
     ).toBeTruthy();
+    expect(
+      controlRestarted.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'user_second_factors'").get(),
+    ).toBeTruthy();
+    expect(
+      controlRestarted.prepare("SELECT email FROM users WHERE user_id = 'user-historical'").get(),
+    ).toEqual({ email: "istoric@example.test" });
+    expect(
+      controlRestarted.prepare("SELECT COUNT(*) AS count FROM user_second_factors WHERE user_id = 'user-historical'").get(),
+    ).toEqual({ count: 0 });
     controlRestarted.close();
   });
 });

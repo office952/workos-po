@@ -93,7 +93,7 @@ describe("API shutdown", () => {
       child.stderr?.on("data", onData);
       child.once("exit", (code) => {
         clearTimeout(timer);
-        const match = logs.match(/listening on http:\/\/127\.0\.0\.1:(\d+)/);
+        const match = logs.match(/bound 127\.0\.0\.1:(\d+)/);
         resolve({
           code,
           logs,

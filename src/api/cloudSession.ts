@@ -29,6 +29,15 @@ export async function loginCloud(
   );
 }
 
+export async function completeCloudSecondFactor(
+  challengeToken: string,
+  code: string,
+): Promise<CloudLoginPresentation> {
+  return presentCloudLoginResult(
+    await sendJson("POST", "/api/cloud/login/second-factor", { challengeToken, code }),
+  );
+}
+
 export async function logoutCloud(): Promise<void> {
   const result = await sendJson("POST", "/api/cloud/logout");
   if (!result.ok) {

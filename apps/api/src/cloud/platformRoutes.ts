@@ -10,6 +10,7 @@ import {
   listPlatformAdministrationEvents,
   recordPlatformAdministrationEvent,
 } from "./platformOperator.js";
+import { MfaFlowError, platformRevokeSecondFactor } from "./mfa.js";
 import type { ApiEnv } from "./context.js";
 
 export function registerPlatformRoutes(app: Hono<ApiEnv>): void {
@@ -153,6 +154,30 @@ export function registerPlatformRoutes(app: Hono<ApiEnv>): void {
       });
       const status = code === "production_refused" ? 403 : code === "invalid_password" || code.startsWith("invalid_password") ? 400 : 409;
       return c.json({ error: code }, status);
+    }
+  });
+
+  app.post("/api/platform/second-factor/revoke", async (c) => {
+    if (!c.get("platformOperator")) {
+      return c.json({ error: "not_platform_operator" }, 403);
+    }
+    const controlPlane = c.get("controlPlane");
+    const actor = c.get("cloudUser");
+    if (!controlPlane || !actor) {
+      return c.json({ error: "cloud_disabled" }, 404);
+    }
+    const body = (await c.req.json().catch(() => null)) as { email?: unknown } | null;
+    const email = typeof body?.email === "string" ? body.email : "";
+    if (!email) {
+      return c.json({ error: "invalid_payload" }, 400);
+    }
+    try {
+      platformRevokeSecondFactor(controlPlane, { actorUserId: actor.userId, email });
+    } catch (error) {
+      if (error instanceof MfaFlowError) {
+        return c.json({ error: error.code }, error.status as 401 | 403 | 404);
+      }
+      throw error;
     }
   });
 }

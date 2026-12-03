@@ -37,14 +37,23 @@ export function getConfiguredDevOperatorPersonId(
   return raw.length > 0 ? raw : null;
 }
 
+export class DevOperatorConfigError extends Error {
+  readonly code = "production_dev_operator_bypass" as const;
+
+  constructor() {
+    super(
+      "Refusing to start: WORKOS_DEV_OPERATOR_BYPASS=1 is allowed only when NODE_ENV is development or test.",
+    );
+    this.name = "DevOperatorConfigError";
+  }
+}
+
 /**
  * Production must never start with the bypass flag set.
- * Call once at API process boot before listen.
+ * An omitted NODE_ENV is not development. Call once at API process boot before listen.
  */
 export function assertDevOperatorConfigSafe(env: DevOperatorEnv = process.env): void {
   if (isDevOperatorBypassRequested(env) && !isDevOperatorModeEnabled(env)) {
-    throw new Error(
-      "Refusing to start: WORKOS_DEV_OPERATOR_BYPASS=1 is allowed only when NODE_ENV is development or test.",
-    );
+    throw new DevOperatorConfigError();
   }
 }

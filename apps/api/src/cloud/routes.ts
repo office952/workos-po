@@ -7,7 +7,9 @@ import {
   isScopedOrganizationRole,
 } from "@workos-final/domain";
 import { organizationRolesV1Enabled } from "./rolesFlag.js";
-import { cookieSecure } from "../ops/origin.js";
+import { SESSION_COOKIE_CONTRACT, sessionCookieAttributes } from "../ops/sessionCookie.js";
+import { loginPayloadBounded, productionLoginAttemptLimited } from "./loginGuard.js";
+import { completeLoginChallenge, MfaFlowError, startLoginChallenge } from "./mfa.js";
 import { OPERATOR_SESSION_COOKIE } from "../operator/store.js";
 import {
   CLOUD_SESSION_COOKIE,
@@ -23,6 +25,8 @@ import {
   resolvePlatformOperatorSession,
   revokePlatformOperatorSession,
 } from "./platformOperator.js";
+
+export const CLOUD_SESSION_COOKIE_CONTRACT = SESSION_COOKIE_CONTRACT;
 
 export function registerCloudRoutes(app: Hono<ApiEnv>): void {
   app.get("/api/cloud/session", (c) => {
@@ -98,8 +102,11 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
     } | null;
     const email = typeof body?.email === "string" ? body.email : "";
     const password = typeof body?.password === "string" ? body.password : "";
-    if (!email || !password) {
+    if (!email || !password || !loginPayloadBounded(email, password)) {
       return c.json({ error: "invalid_payload" }, 400);
+    }
+    if (productionLoginAttemptLimited(c)) {
+      return c.json({ error: "rate_limited" }, 429);
     }
     const verified = await controlPlane.verifyLogin(email, password);
     if (!verified.ok) {
@@ -113,15 +120,16 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
       // V1 forward recovery: scoped roles are inactive while WORKOS_ORG_ROLES_V1 is off.
       .filter((item) => rolesEnabled || !isScopedOrganizationRole(item.role));
     const platformScope = body?.scope === "platform";
+    const presented = getCookie(c, CLOUD_SESSION_COOKIE);
     if (platformScope) {
       if (!isPlatformOperator(controlPlane.db, verified.user.userId)) {
         return c.json({ error: "not_platform_operator" }, 403);
       }
-      return respondPlatformLogin(c, controlPlane, verified.user);
+      return respondPlatformLogin(c, controlPlane, verified.user, presented);
     }
     if (memberships.length === 0) {
       if (isPlatformOperator(controlPlane.db, verified.user.userId)) {
-        return respondPlatformLogin(c, controlPlane, verified.user);
+        return respondPlatformLogin(c, controlPlane, verified.user, presented);
       }
       return c.json({ error: "no_membership" }, 403);
     }
@@ -146,6 +154,11 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
     } else if (requested && requested !== organizationId) {
       return c.json({ error: "forbidden" }, 403);
     }
+    const challenge = startLoginChallenge(controlPlane.db, verified.user.userId, organizationId);
+    if (challenge) {
+      return c.json({ mfaRequired: true, challengeToken: challenge.challengeToken, expiresAt: challenge.expiresAt });
+    }
+    retirePresentedCloudSession(controlPlane, presented);
     let created: ReturnType<typeof controlPlane.createSession>;
     try {
       created = controlPlane.createSession({
@@ -176,6 +189,69 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
     });
   });
 
+  app.post("/api/cloud/login/second-factor", async (c) => {
+    const controlPlane = c.get("controlPlane");
+    if (!controlPlane) {
+      return c.json({ error: "cloud_disabled" }, 404);
+    }
+    const body = (await c.req.json().catch(() => null)) as { challengeToken?: unknown; code?: unknown } | null;
+    const challengeToken = typeof body?.challengeToken === "string" ? body.challengeToken : "";
+    const code = typeof body?.code === "string" ? body.code : "";
+    if (!challengeToken || !code) {
+      return c.json({ error: "invalid_payload" }, 400);
+    }
+    let completed: { userId: string; organizationId: string | null };
+    try {
+      completed = completeLoginChallenge(controlPlane, {
+        challengeToken,
+        code,
+        env: c.get("env") ?? process.env,
+      });
+    } catch (error) {
+      if (error instanceof MfaFlowError) {
+        return c.json({ error: error.code }, error.status as 401 | 403 | 404 | 409 | 429 | 503);
+      }
+      throw error;
+    }
+    const user = controlPlane.getUser(completed.userId);
+    if (!user) {
+      return c.json({ error: "mfa_challenge_invalid" }, 401);
+    }
+    const presented = getCookie(c, CLOUD_SESSION_COOKIE);
+    if (!completed.organizationId) {
+      return respondPlatformLogin(c, controlPlane, user, presented, { factorSatisfied: true });
+    }
+    retirePresentedCloudSession(controlPlane, presented);
+    let created: ReturnType<typeof controlPlane.createSession>;
+    try {
+      created = controlPlane.createSession({
+        userId: user.userId,
+        activeOrganizationId: completed.organizationId,
+      });
+    } catch {
+      return c.json({ error: "no_membership" }, 403);
+    }
+    setCloudSessionCookie(c, created.rawToken);
+    const organization = controlPlane.getOrganization(completed.organizationId);
+    const membership = controlPlane
+      .listMembershipsForUser(user.userId)
+      .find((item) => item.organizationId === completed.organizationId);
+    return c.json({
+      mode: "cloud",
+      user: { userId: user.userId, email: user.email },
+      organization: organization
+        ? {
+            organizationId: organization.organizationId,
+            displayName: organization.displayName,
+            slug: organization.slug,
+            role: membership?.role ?? null,
+            ...roleCapabilityPresentation(membership?.role ?? null),
+          }
+        : null,
+      session: { sessionId: created.session.sessionId, expiresAt: created.session.expiresAt },
+    });
+  });
+
   app.post("/api/cloud/logout", (c) => {
     const controlPlane = c.get("controlPlane");
     const registry = c.get("runtimeRegistry");
@@ -202,8 +278,8 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
       controlPlane.revokeSession(getCookie(c, CLOUD_SESSION_COOKIE));
       revokePlatformOperatorSession(controlPlane.db, getCookie(c, CLOUD_SESSION_COOKIE));
     }
-    deleteCookie(c, CLOUD_SESSION_COOKIE, { path: "/" });
-    deleteCookie(c, OPERATOR_SESSION_COOKIE, { path: "/" });
+    clearSessionCookie(c, CLOUD_SESSION_COOKIE);
+    clearSessionCookie(c, OPERATOR_SESSION_COOKIE);
     return c.json({ ok: true });
   });
 
@@ -240,7 +316,7 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
     if (runtime && operatorToken && current?.organizationId !== organizationId) {
       runtime.logoutOperatorSession(operatorToken);
     }
-    deleteCookie(c, OPERATOR_SESSION_COOKIE, { path: "/" });
+    clearSessionCookie(c, OPERATOR_SESSION_COOKIE);
     const switchedSession = controlPlane.switchActiveOrganization(
       resolved.session.sessionId,
       organizationId,
@@ -267,7 +343,18 @@ export function registerCloudRoutes(app: Hono<ApiEnv>): void {
 /**
  * V1 Organization Access: the client reflects server-owned capabilities; it never derives them.
  */
-function respondPlatformLogin(c: Context<ApiEnv>, controlPlane: ControlPlane, user: CloudUser) {
+function respondPlatformLogin(
+  c: Context<ApiEnv>,
+  controlPlane: ControlPlane,
+  user: CloudUser,
+  presented: string | undefined,
+  options: { factorSatisfied?: boolean } = {},
+) {
+  const challenge = options.factorSatisfied ? null : startLoginChallenge(controlPlane.db, user.userId, null);
+  if (challenge) {
+    return c.json({ mfaRequired: true, challengeToken: challenge.challengeToken, expiresAt: challenge.expiresAt });
+  }
+  retirePresentedCloudSession(controlPlane, presented);
   try {
     const created = createPlatformOperatorSession(controlPlane.db, user.userId);
     setCloudSessionCookie(c, created.rawToken);
@@ -291,19 +378,20 @@ export function roleCapabilityPresentation(role: string | null): { roleLabel: st
   };
 }
 
-export const CLOUD_SESSION_COOKIE_CONTRACT = {
-  httpOnly: true,
-  path: "/",
-  sameSite: "Lax",
-} as const;
+function retirePresentedCloudSession(controlPlane: ControlPlane, presented: string | undefined): void {
+  controlPlane.revokeSession(presented);
+  revokePlatformOperatorSession(controlPlane.db, presented);
+}
+
+export function clearSessionCookie(c: Context<ApiEnv>, name: string): void {
+  const env = c.get("env") ?? process.env;
+  deleteCookie(c, name, sessionCookieAttributes(env));
+}
 
 export function setCloudSessionCookie(c: Context<ApiEnv>, rawToken: string): void {
   const env = c.get("env") ?? process.env;
   setCookie(c, CLOUD_SESSION_COOKIE, rawToken, {
-    httpOnly: CLOUD_SESSION_COOKIE_CONTRACT.httpOnly,
-    path: CLOUD_SESSION_COOKIE_CONTRACT.path,
-    sameSite: CLOUD_SESSION_COOKIE_CONTRACT.sameSite,
-    secure: cookieSecure(env),
+    ...sessionCookieAttributes(env),
     maxAge: CLOUD_SESSION_MAX_AGE_SEC,
   });
 }
