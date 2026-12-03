@@ -225,7 +225,7 @@ function validateArtifact(artifact: unknown): BackupArtifact {
   if (!isNonEmptyString(record.path)) {
     fail("invalid_manifest");
   }
-  if (record.kind !== "sqlite" && record.kind !== "document") {
+  if (record.kind !== "sqlite" && record.kind !== "document" && record.kind !== "key") {
     fail("invalid_manifest");
   }
   if (!isNonEmptyString(record.sha256) || !SHA256_HEX.test(record.sha256)) {
@@ -500,6 +500,61 @@ function verifyRestoredPlanes(targetRoot: string, manifest: CloudBackupManifest)
   }
 }
 
+/**
+ * A restored snapshot must not revive a session, a login challenge, or a recovery
+ * code. TOTP secrets stay so the user can sign in again and issue new codes.
+ * Operator PINs stay. The backup directory itself is not rewritten.
+ */
+function scrubRestoredSecurity(stagingRoot: string): void {
+  const now = new Date().toISOString();
+  const controlPath = join(stagingRoot, "control", "control-plane.sqlite");
+  if (existsSync(controlPath)) {
+    const db = new Database(controlPath);
+    try {
+      const tables = new Set(
+        (db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all() as Array<{ name: string }>).map(
+          (row) => row.name,
+        ),
+      );
+      if (tables.has("platform_sessions")) {
+        db.prepare(`UPDATE platform_sessions SET revoked_at = ? WHERE revoked_at IS NULL`).run(now);
+      }
+      if (tables.has("platform_operator_sessions")) {
+        db.prepare(`UPDATE platform_operator_sessions SET revoked_at = ? WHERE revoked_at IS NULL`).run(now);
+      }
+      if (tables.has("user_auth_challenges")) {
+        db.prepare(`UPDATE user_auth_challenges SET consumed_at = ? WHERE consumed_at IS NULL`).run(now);
+      }
+      if (tables.has("user_recovery_codes")) {
+        db.prepare(`UPDATE user_recovery_codes SET used_at = ? WHERE used_at IS NULL`).run(now);
+      }
+    } finally {
+      db.close();
+    }
+  }
+  const organizations = join(stagingRoot, "organizations");
+  if (!existsSync(organizations)) {
+    return;
+  }
+  for (const plane of readdirSync(organizations)) {
+    const sqlitePath = join(organizations, plane, "product-system.sqlite");
+    if (!existsSync(sqlitePath)) {
+      continue;
+    }
+    const db = new Database(sqlitePath);
+    try {
+      const table = db
+        .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'operator_sessions'`)
+        .get() as { name: string } | undefined;
+      if (table) {
+        db.prepare(`UPDATE operator_sessions SET revoked_at = ? WHERE revoked_at IS NULL`).run(now);
+      }
+    } finally {
+      db.close();
+    }
+  }
+}
+
 export function restoreCloudBackup(input: {
   backupDir: string;
   targetRoot: string;
@@ -533,6 +588,7 @@ export function restoreCloudBackup(input: {
       cpSync(from, to);
     }
     verifyRestoredPlanes(stagingRoot, manifest);
+    scrubRestoredSecurity(stagingRoot);
     input.beforePublish?.();
     publishStagingRoot(stagingRoot, targetRoot);
   } catch (error) {

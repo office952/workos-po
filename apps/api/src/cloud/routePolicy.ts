@@ -17,7 +17,9 @@ export const ROUTE_POLICY: Readonly<Record<string, RoutePolicyCapability>> = {
   // Public and session housekeeping
   "GET /api/health": "public",
   "GET /api/ready": "public",
+  "GET /api/diagnostics": "public",
   "POST /api/cloud/login": "public",
+  "POST /api/cloud/login/second-factor": "public",
   "GET /api/cloud/session": "public",
   "POST /api/cloud/logout": "public",
   "POST /api/cloud/active-organization": "session",
@@ -28,6 +30,9 @@ export const ROUTE_POLICY: Readonly<Record<string, RoutePolicyCapability>> = {
   "POST /api/cloud/email-verification/complete": "public",
   "GET /api/account/security": "session",
   "POST /api/account/password": "session",
+  "POST /api/account/second-factor/enrollment": "session",
+  "POST /api/account/second-factor/confirm": "session",
+  "POST /api/account/second-factor/revoke": "session",
   "POST /api/account/sessions/revoke-others": "session",
   "POST /api/account/email-verification": "session",
 
@@ -65,6 +70,7 @@ export const ROUTE_POLICY: Readonly<Record<string, RoutePolicyCapability>> = {
   "GET /api/platform/organizations": "session",
   "GET /api/platform/events": "session",
   "POST /api/platform/organizations": "session",
+  "POST /api/platform/second-factor/revoke": "session",
   "GET /api/admin/technical-settings": "org.settings.read",
   "POST /api/admin/technical-settings": "org.settings.manage",
   "PATCH /api/admin/product-system/entities/:entityKind/:entityId/display-label": "org.settings.manage",

@@ -21,6 +21,10 @@ describe("controlled pilot HTTPS and trusted-origin regressions", () => {
       [{ ...production, WORKOS_PUBLIC_ORIGIN: "https://pilot.workos.example/?x=1" }, "production_origin_invalid"],
       [{ ...production, WORKOS_TRUSTED_ORIGINS: "http://other.workos.example" }, "production_origin_not_https"],
       [{ ...production, WORKOS_TRUSTED_ORIGINS: "https://other.workos.example/path" }, "production_origin_invalid"],
+      [{ ...production, WORKOS_PUBLIC_ORIGIN: "https://127.0.0.1" }, "production_origin_loopback"],
+      [{ ...production, WORKOS_PUBLIC_ORIGIN: "https://localhost" }, "production_origin_loopback"],
+      [{ ...production, WORKOS_PUBLIC_ORIGIN: "https://[::1]" }, "production_origin_loopback"],
+      [{ ...production, WORKOS_TRUSTED_ORIGINS: "https://localhost" }, "production_origin_loopback"],
     ] as const;
     for (const [env, code] of rejected) {
       expect(() => assertProductionCloudPublicOrigin(env)).toThrow(

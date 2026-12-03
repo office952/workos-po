@@ -10,7 +10,28 @@ NO PARTIAL PRODUCTION CUTOVER
 NO PARALLEL PRODUCT TRUTH
 ```
 
-## Current status (2026-12-01)
+## Current status (2026-12-03)
+
+R00 is integrated on `main` by PR #144. R01 is integrated on `main` by PR #145. R02 and R03 are integrated on `main` by PR #146. The merge commit is `775afd070f05953f8f62222b19c23cfa6d4f74c9`. R04 implementation is authorized on `feat/r04-saas-production-foundation`. The local candidate covers the security foundation and the authorized operational domains. It does not deploy, turn on MFA, attach hosted object storage, enable scoped roles by default, or run a real preflight.
+
+```text
+MAIN = 775afd070f05953f8f62222b19c23cfa6d4f74c9
+R00 = INTEGRATED_ON_MAIN
+R01 = INTEGRATED_ON_MAIN
+R02_R03 = INTEGRATED_ON_MAIN (PR #146)
+R04 = SAAS_PRODUCTION_FOUNDATION / SECURITY_FOUNDATION_IN_IMPLEMENTATION
+R04_DEPLOY_MFA_HOSTED_STORAGE = HOLD
+R05 = FIRST_REAL_COMPANY_PILOT / NOT_AUTHORIZED
+R06 = COMMERCIAL_LAUNCH / NOT_AUTHORIZED
+R07 = PRODUCT_EXPANSION / NOT_AUTHORIZED
+PILOT_GATE_A = HOLD
+PILOT_GATE_B = HOLD
+DEPLOY_PRODUCTION = HOLD / NOT_AUTHORIZED
+```
+
+The 2026-12-01 block below is that date's record. Its statements that R02/R03 are not integrated, and that R04 is not authorized, are superseded by this block.
+
+## Previous status (2026-12-01)
 
 R00 is integrated on `main` by PR #144. R01 is integrated on `main` by PR #145. The merge commit is `7ce024ce8c3214f54ff2007c39333288577d756e`. R02 and R03 are published together on `feat/autonomous-business-platform` for independent review and are not integrated. Acceptance of Waves 0–5 and Master Product Baseline V1 stays limited as recorded on 2026-11-30. This is not production certification, not a real-company pilot, and not SaaS launch.
 

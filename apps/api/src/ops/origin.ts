@@ -5,7 +5,8 @@ const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 export type ProductionOriginFaultCode =
   | "production_origin_missing"
   | "production_origin_invalid"
-  | "production_origin_not_https";
+  | "production_origin_not_https"
+  | "production_origin_loopback";
 
 export class ProductionOriginConfigError extends Error {
   readonly code: ProductionOriginFaultCode;
@@ -84,10 +85,20 @@ function assertProductionHttpsOrigin(raw: string): string {
     }
     throw new ProductionOriginConfigError("production_origin_invalid");
   }
-  if (new URL(origin).protocol !== "https:") {
+  const url = new URL(origin);
+  if (url.protocol !== "https:") {
     throw new ProductionOriginConfigError("production_origin_not_https");
   }
+  if (isLoopbackHostname(url.hostname)) {
+    throw new ProductionOriginConfigError("production_origin_loopback");
+  }
   return origin;
+}
+
+/** A loopback name is the synthetic harness, not a hosted public origin. */
+export function isLoopbackHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
 }
 
 export function assertProductionCloudPublicOrigin(env: NodeJS.ProcessEnv): string {
@@ -104,6 +115,19 @@ export function assertProductionCloudPublicOrigin(env: NodeJS.ProcessEnv): strin
     assertProductionHttpsOrigin(trimmed);
   }
   return origin;
+}
+
+/** True only for a non-loopback HTTPS public origin. Loopback HTTP is not this. */
+export function hostedPublicOrigin(env: NodeJS.ProcessEnv): boolean {
+  const origin = resolvePublicOrigin(env);
+  if (!origin?.startsWith("https://")) {
+    return false;
+  }
+  try {
+    return !isLoopbackHostname(new URL(origin).hostname);
+  } catch {
+    return false;
+  }
 }
 
 export function cookieSecure(env: NodeJS.ProcessEnv): boolean {
@@ -126,6 +150,17 @@ export function shouldSendHsts(env: NodeJS.ProcessEnv, proto: string | undefined
     return true;
   }
   return proto === "https";
+}
+
+/**
+ * A browser that marks the mutation as cross-site must not use the session cookie.
+ * Missing Sec-Fetch-Site stays on the origin policy so non-browser clients keep working.
+ */
+export function crossSiteMutation(method: string, secFetchSite: string | undefined): boolean {
+  if (!MUTATING.has(method.toUpperCase())) {
+    return false;
+  }
+  return secFetchSite?.trim().toLowerCase() === "cross-site";
 }
 
 export function mutatingOriginAllowed(

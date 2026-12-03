@@ -26,6 +26,9 @@ type AuthTechnicalFrameProps = {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onRetry: () => void;
   onCloseAccess: () => void;
+  challengeActive?: boolean;
+  code?: string;
+  onCode?: (value: string) => void;
 };
 
 export function AuthTechnicalFrame({
@@ -44,6 +47,9 @@ export function AuthTechnicalFrame({
   onOrganization,
   onSubmit,
   onRetry,
+  challengeActive = false,
+  code = "",
+  onCode,
 }: AuthTechnicalFrameProps) {
   const panelRef = useRef<HTMLElement | null>(null);
   const errorId = useId();
@@ -69,15 +75,15 @@ export function AuthTechnicalFrame({
     const compact =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(max-width: 1151px)").matches;
-    const email = node.querySelector<HTMLInputElement>("#cloud-email");
+    const target = node.querySelector<HTMLInputElement>(challengeActive ? "#cloud-mfa-code" : "#cloud-email");
     if (compact) {
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-      email?.focus({ preventScroll: true });
+      target?.focus({ preventScroll: true });
       return;
     }
     node.focus({ preventScroll: true });
-    email?.focus({ preventScroll: true });
-  }, [showAccess, activeAccess, kind]);
+    target?.focus({ preventScroll: true });
+  }, [showAccess, activeAccess, kind, challengeActive]);
 
   return (
     <aside className="auth-tech" aria-label="Panou autentificare WorkOS">
@@ -120,6 +126,9 @@ export function AuthTechnicalFrame({
                 onPassword={onPassword}
                 onOrganization={onOrganization}
                 onSubmit={onSubmit}
+                challengeActive={challengeActive}
+                code={code}
+                onCode={onCode ?? (() => undefined)}
               />
             </section>
           ) : (
@@ -416,6 +425,9 @@ function AuthAccessForm(input: {
   onPassword: (value: string) => void;
   onOrganization: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  challengeActive: boolean;
+  code: string;
+  onCode: (value: string) => void;
 }) {
   const copy = accessCopy(input.accessMode);
 
@@ -438,6 +450,28 @@ function AuthAccessForm(input: {
         <p className="u-visually-hidden">După autentificare revii la pagina cerută.</p>
       ) : null}
 
+      {input.challengeActive ? (
+        <>
+          <p className="auth-gate__lead" role="status">
+            Contul cere un cod din aplicația de autentificare sau un cod de recuperare.
+          </p>
+          <FieldFrame id="cloud-mfa-code" label="Cod">
+            <input
+              id="cloud-mfa-code"
+              className="field__control"
+              inputMode="text"
+              autoComplete="one-time-code"
+              value={input.code}
+              disabled={input.busy}
+              required
+              aria-invalid={Boolean(input.error)}
+              aria-describedby={input.error ? input.errorId : undefined}
+              onChange={(event) => input.onCode(event.target.value)}
+            />
+          </FieldFrame>
+        </>
+      ) : (
+        <>
       <FieldFrame id="cloud-email" label="Adresă email">
         <input
           id="cloud-email"
@@ -483,6 +517,8 @@ function AuthAccessForm(input: {
           />
         </div>
       ) : null}
+        </>
+      )}
 
       {input.error ? (
         <InlineAlert tone="error" title="Autentificarea nu a reușit">
@@ -497,7 +533,7 @@ function AuthAccessForm(input: {
           disabled={input.busy}
           aria-busy={input.busy || undefined}
         >
-          {input.busy ? "Se autentifică…" : input.choices ? "Continuă" : "Autentificare"}
+          {input.busy ? "Se autentifică…" : input.challengeActive ? "Confirmă codul" : input.choices ? "Continuă" : "Autentificare"}
         </Button>
         {/* V1 Organization Access: self-service recovery entry (the page explains the pilot path). */}
         <a className="text-link auth-tech__forgot" href="/resetare-parola">

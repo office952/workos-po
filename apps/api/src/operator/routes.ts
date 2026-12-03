@@ -3,6 +3,7 @@ import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { getProductSystem, type ApiEnv } from "../cloud/context.js";
 import { requireCapability } from "../cloud/middleware.js";
+import { sessionCookieAttributes } from "../ops/sessionCookie.js";
 import { isDevOperatorModeEnabled } from "./devMode.js";
 import { OPERATOR_SESSION_COOKIE } from "./store.js";
 
@@ -50,10 +51,12 @@ export function registerOperatorRoutes(app: Hono<ApiEnv>): void {
     if (!personId || !pin) {
       return c.json({ error: "invalid_payload" }, 400);
     }
+    const presented = getCookie(c, OPERATOR_SESSION_COOKIE);
     const result = await runtime.identifyOperator(personId, pin);
     if (!result.ok) {
       return c.json({ error: result.error }, operatorHttpStatus(result.error));
     }
+    runtime.logoutOperatorSession(presented);
     setOperatorSessionCookie(c, result.rawToken);
     return c.json({
       operator: {
@@ -71,7 +74,7 @@ export function registerOperatorRoutes(app: Hono<ApiEnv>): void {
   app.delete("/api/operator-session", (c) => {
     const runtime = getProductSystem(c);
     runtime.logoutOperatorSession(getCookie(c, OPERATOR_SESSION_COOKIE));
-    deleteCookie(c, OPERATOR_SESSION_COOKIE, { path: "/" });
+    clearOperatorSessionCookie(c);
     return c.json({ ok: true });
   });
 
@@ -85,10 +88,12 @@ export function registerOperatorRoutes(app: Hono<ApiEnv>): void {
     if (!isDevOperatorModeEnabled(env)) {
       return c.json({ error: "not_found" }, 404);
     }
+    const presented = getCookie(c, OPERATOR_SESSION_COOKIE);
     const result = runtime.createDevOperatorSession(env);
     if (!result.ok) {
       return c.json({ error: result.error }, devOperatorHttpStatus(result.error));
     }
+    runtime.logoutOperatorSession(presented);
     setOperatorSessionCookie(c, result.rawToken);
     return c.json({
       operator: {
@@ -147,12 +152,16 @@ export function registerOperatorRoutes(app: Hono<ApiEnv>): void {
 }
 
 function setOperatorSessionCookie(c: Context<ApiEnv>, rawToken: string): void {
+  const env = c.get("env") ?? process.env;
   setCookie(c, OPERATOR_SESSION_COOKIE, rawToken, {
-    httpOnly: true,
-    path: "/",
-    sameSite: "Lax",
+    ...sessionCookieAttributes(env),
     maxAge: SESSION_MAX_AGE_SEC,
   });
+}
+
+function clearOperatorSessionCookie(c: Context<ApiEnv>): void {
+  const env = c.get("env") ?? process.env;
+  deleteCookie(c, OPERATOR_SESSION_COOKIE, sessionCookieAttributes(env));
 }
 
 function operatorHttpStatus(error: string): 400 | 401 | 404 | 409 | 429 {

@@ -102,6 +102,7 @@ describe("Control Plane migration concurrency", () => {
       "002_organization_provisioning_state.sql",
       "003_organization_access_v1.sql",
       "004_platform_operators.sql",
+      "005_security_foundation.sql",
     ]);
     expect(first.organizationColumns).toContain("organization_id");
     expect(first.organizationColumns).toContain("provision_owner_email");
@@ -117,10 +118,11 @@ describe("Control Plane migration concurrency", () => {
         "002_organization_provisioning_state.sql",
         "003_organization_access_v1.sql",
         "004_platform_operators.sql",
+        "005_security_foundation.sql",
       ]);
       expect(
         db.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get() as { count: number },
-      ).toEqual({ count: 4 });
+      ).toEqual({ count: 5 });
     } finally {
       db.close();
     }
@@ -142,6 +144,7 @@ describe("Control Plane migration concurrency", () => {
         "002_organization_provisioning_state.sql",
         "003_organization_access_v1.sql",
         "004_platform_operators.sql",
+        "005_security_foundation.sql",
       ]);
     } finally {
       second.close();

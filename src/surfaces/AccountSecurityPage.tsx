@@ -12,6 +12,7 @@ import { InlineAlert } from "../components/InlineAlert";
 import { LoadingFloor } from "../components/LoadingFloor";
 import { PageRegion } from "../layout/PageRegion";
 import { formatTimestamp } from "../presentation/format";
+import { AccountMfaPanel } from "./AccountMfaPanel";
 import "../styles/surfaces/account.css";
 
 /**
@@ -27,6 +28,7 @@ type Security = {
   sessions: Array<{ createdAt: string; lastSeenAt: string; current: boolean }>;
   memberships: Array<{ organizationId: string; displayName: string; roleLabel: string }>;
   recentEvents: Array<{ eventId: string; action: string; createdAt: string }>;
+  secondFactor?: { capability: "optional"; confirmed: boolean };
 };
 
 const EVENT_LABELS: Record<string, string> = {
@@ -41,6 +43,12 @@ const EVENT_LABELS: Record<string, string> = {
   "membership.revoked": "Accesul tău într-o organizație a fost retras",
   "membership.role_changed": "Rolul tău a fost schimbat",
   "invitation.accepted": "Ai acceptat o invitație",
+  "second_factor.enrollment_started": "A început activarea celui de-al doilea factor",
+  "second_factor.confirmed": "Al doilea factor a fost confirmat",
+  "second_factor.revoked": "Al doilea factor a fost revocat",
+  "second_factor.recovery_used": "S-a folosit un cod de recuperare",
+  "second_factor.rejected": "Un cod de autentificare a fost refuzat",
+  "second_factor.platform_reset": "Suportul WorkOS a resetat al doilea factor",
 };
 
 export function AccountSecurityPage() {
@@ -188,6 +196,8 @@ export function AccountSecurityPage() {
             </p>
           ) : null}
         </section>
+
+        <AccountMfaPanel confirmed={data.secondFactor?.confirmed === true} onChanged={load} />
 
         <section className="acct-section" aria-labelledby="acct-password">
           <h2 id="acct-password">Schimbă parola</h2>

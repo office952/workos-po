@@ -22,7 +22,7 @@ Local ports and synthetic roots are engineering infrastructure, not a second way
 
 ## State
 
-Waves 0–5 are Owner-accepted and integrated on `main` by PR #144. R01 is integrated by PR #145 at `7ce024ce8c3214f54ff2007c39333288577d756e`. Master Product Baseline V1 is accepted with limitations. The general audit is closed. R02 and R03 are published together on `feat/autonomous-business-platform` for independent review and are not integrated. Final visual acceptance stays open. F-002, F-019 and F-020 are operated locally. F-011 is resolved and verified. The recorded 4 EUR internal figure is the sheet-material purchase line, not a full production cost. R04 has a preparation plan and is not authorized to implement. D-002, D-003 and D-009 stay open.
+Waves 0–5 are Owner-accepted and integrated on `main` by PR #144. R01 is integrated by PR #145. R02 and R03 are integrated by PR #146 at `775afd070f05953f8f62222b19c23cfa6d4f74c9` (2026-12-03). Master Product Baseline V1 is accepted with limitations. The general audit is closed. Final visual acceptance of the R02/R03 surfaces stays a separate review from that integration. F-002, F-019 and F-020 are operated locally. F-011 is resolved and verified. The recorded 4 EUR internal figure is the sheet-material purchase line, not a full production cost. R04 security foundation is in implementation under an explicit Owner GO. Deploy, MFA, hosted object storage, scoped roles and a real preflight stay HOLD. D-002, D-003 and D-009 stay open.
 
 What is in place: clients, requests, catalog templates, configurator, issued quotes, orders, jobs, execution plans, atelier, and production completion as a distinct state from delivery.
 
@@ -32,7 +32,7 @@ Inventory denominators, not certificates: 18 ownership zones, 32 capabilities, 4
 
 ## Rules that need an Owner GO
 
-Do not add a second engine, a client fork, or a component library. Do not rewrite an issued quote when formulas change. Do not treat production completed as delivered or installed. Do not deploy, migrate a real database, or write real Cloud data. Do not start R04 from this document.
+Do not add a second engine, a client fork, or a component library. Do not rewrite an issued quote when formulas change. Do not treat production completed as delivered or installed. Do not deploy, migrate a real database, or write real Cloud data. This document does not authorize those actions. R04 security work proceeds only under an explicit Owner GO.
 
 ## How to work
 
@@ -50,9 +50,9 @@ Do not point that command at a reference runtime or at N-019, N-020, N-028, or N
 |---|---|---|
 | R00 | Preserve Waves 0–5 and this baseline | This integration |
 | R01 | Fix confirmed defects, starting with the atelier lane | Integrated on main by PR #145 |
-| R02 | A customer admin configures without a developer | Published for independent review; not integrated; visual acceptance open |
-| R03 | Different companies by configuration, not forks | Published with R02; not integrated; visual acceptance open |
-| R04 | A hosted place to run | Plan prepared; implementation not authorized |
+| R02 | A customer admin configures without a developer | Integrated on main by PR #146 |
+| R03 | Different companies by configuration, not forks | Integrated with R02 by PR #146 |
+| R04 | A hosted place to run | Security foundation in implementation; deploy, MFA and hosted storage remain HOLD |
 | R05 | One assisted real company | Not authorized |
 | R06 | An independent paying customer | Not authorized |
 | R07 | Stock, time, delivery, installation | Not in the launch path |

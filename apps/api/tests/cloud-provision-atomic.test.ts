@@ -922,6 +922,7 @@ describe("Control Plane provisioning migration", () => {
         "002_organization_provisioning_state.sql",
         "003_organization_access_v1.sql",
         "004_platform_operators.sql",
+        "005_security_foundation.sql",
       ]);
     } finally {
       upgraded.close();
@@ -933,7 +934,7 @@ describe("Control Plane provisioning migration", () => {
       const again = reopened
         .prepare(`SELECT count(*) AS n FROM schema_migrations`)
         .get() as { n: number };
-      expect(again.n).toBe(4);
+      expect(again.n).toBe(5);
     } finally {
       reopened.close();
     }

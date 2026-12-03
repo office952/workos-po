@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -53,7 +54,7 @@ export class CloudBackupError extends Error {
 export type BackupArtifact = {
   path: string;
   sha256: string;
-  kind: "sqlite" | "document";
+  kind: "sqlite" | "document" | "key";
   bytes: number;
 };
 
@@ -272,6 +273,19 @@ async function runQuiescedBackup(
     kind: "sqlite",
     bytes: controlHash.bytes,
   });
+  const mfaKeyPath = join(cloudRoot, "control", "mfa-data.key");
+  if (existsSync(mfaKeyPath) && statSync(mfaKeyPath).isFile()) {
+    const keyDest = join(backupDir, "control", "mfa-data.key");
+    cpSync(mfaKeyPath, keyDest);
+    chmodSync(keyDest, 0o600);
+    const keyHash = sha256File(keyDest);
+    artifacts.push({
+      path: "control/mfa-data.key",
+      sha256: keyHash.sha256,
+      kind: "key",
+      bytes: keyHash.bytes,
+    });
+  }
 
   const expectedOperationalMigrations = listOperationalMigrationFiles();
   let operationalMigrations: string[] = [];

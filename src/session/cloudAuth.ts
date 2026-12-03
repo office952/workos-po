@@ -128,7 +128,12 @@ export function loginErrorLabel(error: string): string {
     case "auth_config_missing":
       return "Autentificarea Cloud nu este configurată.";
     case "rate_limited":
+    case "mfa_rate_limited":
       return "Prea multe încercări. Așteaptă un minut.";
+    case "mfa_invalid_code":
+    case "mfa_code_reused":
+    case "mfa_challenge_invalid":
+      return "Codul nu este valabil. Încearcă din nou sau folosește un cod de recuperare.";
     case "disabled":
       return "Contul este dezactivat.";
     case "no_membership":

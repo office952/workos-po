@@ -319,7 +319,12 @@ describe("N-019 restore compatibility with current restoreCloudBackup", () => {
     expect(readOwnerReviewIdentity(emptyTarget)!.password).toBe(password);
     expect(resolve(join(emptyTarget, DEMO_ATELIER_SECRETS)).toLowerCase().startsWith(resolve(tmpdir()).toLowerCase())).toBe(true);
     const restoredPlane = demoPlaneSqlitePath(emptyTarget);
-    expect(sessionCounts(join(emptyTarget, "control", "control-plane.sqlite"), restoredPlane)).toEqual(backupSessions);
+    // Restore keeps the business rows and revokes every open sign-in. Work sessions are not sign-in sessions.
+    expect(sessionCounts(join(emptyTarget, "control", "control-plane.sqlite"), restoredPlane)).toEqual({
+      platform: 0,
+      operator: 0,
+      openWork: backupSessions.openWork,
+    });
     expect(sessionCounts(join(emptyTarget, "control", "control-plane.sqlite"), restoredPlane).openWork).toBe(0);
   }, 180_000);
 });

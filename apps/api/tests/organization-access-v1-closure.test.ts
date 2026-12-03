@@ -134,7 +134,7 @@ describe("F · neutral password-recovery answers", () => {
       const ms: number[] = [];
       let last = { status: 0, text: "" };
       for (let i = 0; i < 5; i += 1) {
-        resetAccessRateLimits();
+        resetAccessRateLimits(fixture.controlPlane.db);
         const started = performance.now();
         const r = await call(fixture, null, "POST", "/api/cloud/password-reset/request", { email }, {}, peer("203.0.113.30"));
         ms.push(performance.now() - started);
@@ -146,7 +146,7 @@ describe("F · neutral password-recovery answers", () => {
     expect(new Set(answers.map((a) => a.body)).size).toBe(1);
     // Rate limiting is keyed by the submitted email, never by account existence.
     for (const email of ["verificat@a.test", "inexistent@a.test"]) {
-      resetAccessRateLimits();
+      resetAccessRateLimits(fixture.controlPlane.db);
       const seq: number[] = [];
       for (let i = 0; i < 4; i += 1) seq.push((await call(fixture, null, "POST", "/api/cloud/password-reset/request", { email }, {}, peer(`203.0.113.${40 + i}`))).status);
       expect(seq).toEqual([202, 202, 202, 429]);

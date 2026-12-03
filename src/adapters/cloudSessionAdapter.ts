@@ -35,6 +35,14 @@ export type CloudSessionPresentation = {
 
 export type CloudLoginPresentation =
   | { ok: true; session: CloudSessionPresentation }
+  | {
+      ok: false;
+      error: "mfa_required";
+      mfaRequired: true;
+      challengeToken: string;
+      expiresAt: string;
+      memberships: CloudMembershipPresentation[];
+    }
   | { ok: false; error: string; memberships: CloudMembershipPresentation[] };
 
 function presentRole(value: unknown): CloudMembershipRole | null {
@@ -125,7 +133,16 @@ export function presentCloudSession(payload: unknown): CloudSessionPresentation 
 }
 
 export function presentCloudLoginResult(result: JsonResult): CloudLoginPresentation {
-  const memberships = presentCloudMemberships(asRecord(result.body)?.memberships);
+  const record = asRecord(result.body);
+  const memberships = presentCloudMemberships(record?.memberships);
+  if (result.ok && record?.mfaRequired === true) {
+    const challengeToken = asString(record.challengeToken);
+    const expiresAt = asString(record.expiresAt);
+    if (!challengeToken || !expiresAt) {
+      return { ok: false, error: "login_failed", memberships };
+    }
+    return { ok: false, error: "mfa_required", mfaRequired: true, challengeToken, expiresAt, memberships };
+  }
   if (!result.ok) {
     return {
       ok: false,

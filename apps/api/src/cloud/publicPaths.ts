@@ -8,4 +8,5 @@ export const PUBLIC_ACCOUNT_PATHS = [
   "/api/cloud/password-reset/request",
   "/api/cloud/password-reset/complete",
   "/api/cloud/email-verification/complete",
+  "/api/cloud/login/second-factor",
 ] as const;
