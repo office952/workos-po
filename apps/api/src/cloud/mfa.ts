@@ -13,6 +13,7 @@ export const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 export const MFA_ATTEMPT_LIMIT = 5;
 export const MFA_PERIOD_SEC = 30;
 const RECOVERY_CODE_COUNT = 8;
+const GCM_TAG_BYTES = 16;
 
 type FactorRow = {
   factor_id: string;
@@ -398,19 +399,30 @@ export function consumeOpenLoginChallenges(db: SqliteDatabase, userId: string, n
 
 function sealSecret(secret: string, key: Buffer): { ciphertext: Buffer; nonce: Buffer } {
   const nonce = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, nonce);
+  const cipher = createCipheriv("aes-256-gcm", key, nonce, { authTagLength: GCM_TAG_BYTES });
   const body = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
-  return { ciphertext: Buffer.concat([body, cipher.getAuthTag()]), nonce };
+  const tag = cipher.getAuthTag();
+  if (tag.length !== GCM_TAG_BYTES) {
+    throw new MfaFlowError("mfa_key_unavailable", 503);
+  }
+  return { ciphertext: Buffer.concat([body, tag]), nonce };
 }
 
 function openSecret(factor: FactorRow, key: Buffer): string {
   try {
-    const tag = factor.secret_ciphertext.subarray(factor.secret_ciphertext.length - 16);
-    const body = factor.secret_ciphertext.subarray(0, factor.secret_ciphertext.length - 16);
-    const decipher = createDecipheriv("aes-256-gcm", key, factor.secret_nonce);
+    const ciphertext = factor.secret_ciphertext;
+    if (ciphertext.length <= GCM_TAG_BYTES || factor.secret_nonce.length !== 12) {
+      throw new MfaFlowError("mfa_key_unavailable", 503);
+    }
+    const tag = ciphertext.subarray(ciphertext.length - GCM_TAG_BYTES);
+    const body = ciphertext.subarray(0, ciphertext.length - GCM_TAG_BYTES);
+    const decipher = createDecipheriv("aes-256-gcm", key, factor.secret_nonce, { authTagLength: GCM_TAG_BYTES });
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
-  } catch {
+  } catch (error) {
+    if (error instanceof MfaFlowError) {
+      throw error;
+    }
     throw new MfaFlowError("mfa_key_unavailable", 503);
   }
 }

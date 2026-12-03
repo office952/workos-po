@@ -481,6 +481,48 @@ describe("R04 MFA, persistent limits and object storage", () => {
     fixture.close();
   });
 
+  it("refuses a second-factor ciphertext whose authentication tag is shorter than 16 bytes", async () => {
+    const fixture = createCloudFixture();
+    const organization = await addOrganization(fixture, "Atelier tag");
+    const email = "owner.tag@example.test";
+    const user = await addUser(fixture, {
+      email,
+      password: OWNER_PASSWORD,
+      organizationId: organization.organization.organizationId,
+      role: "owner",
+    });
+    const step = 1_900_000_000;
+    const started = await beginSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      currentPassword: OWNER_PASSWORD,
+    });
+    confirmSecondFactorEnrollment(fixture.controlPlane, {
+      userId: user.userId,
+      email,
+      code: codeAt(started.secret, email, atStep(step)),
+      sessionId: null,
+      now: new Date(atStep(step)),
+    });
+    fixture.controlPlane.db
+      .prepare(`UPDATE user_second_factors SET secret_ciphertext = ? WHERE user_id = ? AND revoked_at IS NULL`)
+      .run(Buffer.alloc(8), user.userId);
+    const challenge = startLoginChallenge(
+      fixture.controlPlane.db,
+      user.userId,
+      organization.organization.organizationId,
+      new Date(atStep(step + 1)),
+    );
+    const refused = await post(fixture.app, "/api/cloud/login/second-factor", {
+      challengeToken: challenge?.challengeToken,
+      code: codeAt(started.secret, email, atStep(step + 1)),
+    });
+    expect(refused.status).toBe(503);
+    expect(refused.body?.error).toBe("mfa_key_unavailable");
+    expect(refused.cookies.some((item) => item.startsWith("workos_cloud_session="))).toBe(false);
+    fixture.close();
+  });
+
   it("retires a login challenge after a password change, a reset, a replacement, and a revocation", async () => {
     const fixture = createCloudFixture();
     const organization = await addOrganization(fixture, "Atelier challenge");

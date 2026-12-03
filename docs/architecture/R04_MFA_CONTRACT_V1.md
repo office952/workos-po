@@ -8,6 +8,7 @@ MANDATORY_MFA_PRODUCTION = NO
 SCHEMA = control-plane migration 005_security_foundation.sql
 TOTP = otpauth 9.6.0
 SECRET_STORAGE = AES-256-GCM
+AUTH_TAG_BYTES = 16
 KEY = WORKOS_MFA_DATA_KEY or control/mfa-data.key
 LOGIN = EMAIL_AND_PASSWORD, THEN TOTP OR RECOVERY CODE WHEN CONFIRMED
 PASSWORD_RECOVERY = EXISTING_CONTROL_PLANE_FLOW
@@ -20,7 +21,7 @@ REAL_EMAIL_DELIVERY = OFF_IN_PRODUCTION
 
 ## Behavior
 
-- Enrollment starts only after the current password. The base32 secret and otpauth URI are returned once.
+- Enrollment starts only after the current password. The base32 secret and otpauth URI are returned once. The stored secret uses a 16-byte GCM authentication tag. A shorter tag is refused and does not create a session.
 - Confirmation stores eight one-time recovery codes as HMAC-SHA256. The raw codes are returned once.
 - A confirmed factor replaces the session cookie with a five-minute login challenge. The challenge is not a session.
 - A TOTP step is accepted once. Any step less than or equal to the last accepted step is refused, including a step still inside the one-period tolerance window. The claim is one conditional update of `last_accepted_step`, using the same timestamp that validated the code. Five bad attempts consume the challenge.
