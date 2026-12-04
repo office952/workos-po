@@ -1223,7 +1223,8 @@ describe("N-030 · ramuri comerciale", () => {
         ? new Response(JSON.stringify({ tree: [{ kind: "product", code: "PRD-LOGO", label: "Logo" }] }), { status: 200 })
         : url.includes("/assemblies") ? new Response(JSON.stringify({ canCreate: false, offerings: [], assemblies: [] }), { status: 200 }) : null);
       render(<RoutedRequest />);
-      expect(await screen.findByText("Litere volumetrice")).toBeInTheDocument();
+      const branches = await screen.findByRole("list", { name: "Ramuri comerciale" });
+      expect(within(branches).getByText("Litere volumetrice")).toBeInTheDocument();
       const panel = await selectBranch(/Litere volumetrice/);
       expect(within(panel).getByRole("link", { name: /Deschide oferta OF-9/ })).toHaveAttribute("href", "/oferte/produs/PRD-LETTERS/q-9");
       expect(screen.getByRole("heading", { name: "Produs separat" })).toBeInTheDocument();

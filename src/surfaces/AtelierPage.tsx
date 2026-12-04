@@ -103,6 +103,7 @@ function AtelierFloor({
           {!heroFromNow ? <p>{presentInboxLane(hero).reason}</p> : null}
           <a className="button button--primary atelier-now__action" href={taskHref(hero, jobId)}>
             Deschide operația
+            <span className="u-visually-hidden"> {taskIdentity(hero)}</span>
           </a>
         </article>
       ) : null}

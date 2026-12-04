@@ -1,5 +1,5 @@
 import type { RequestDetailTransport } from "../../api/types";
-import { clientHref, quoteHref } from "../../routing/appRoute";
+import { quoteHref } from "../../routing/appRoute";
 
 /**
  * One commercial object across the request: client, request, product, offer, order.
@@ -16,18 +16,13 @@ export function CommercialObject({ detail }: { detail: RequestDetailTransport })
     <section className="commercial-object" aria-label="Obiectul comercial">
       <div className="commercial-object__identity">
         <p className="commercial-object__kicker">Același obiect</p>
-        <h2>{product ?? detail.title}</h2>
         {current?.stageLabel ? <p>{current.stageLabel}</p> : null}
         {others > 0 ? <p>{others === 1 ? "Încă o ofertă pe această cerere." : `Încă ${others} oferte pe această cerere.`}</p> : null}
       </div>
       <ol className="commercial-object__chain">
         <li>
           <span>Client</span>
-          {detail.customerId && detail.customerDisplayName ? (
-            <a href={clientHref(detail.customerId)}>{detail.customerDisplayName}</a>
-          ) : (
-            <strong>{detail.customerDisplayName ?? "Fără client"}</strong>
-          )}
+          <strong>{detail.customerDisplayName ?? "Fără client"}</strong>
         </li>
         <li>
           <span>Cerere</span>
