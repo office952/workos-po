@@ -93,7 +93,7 @@ The API releases its lease only through `shutdownApi`, triggered by SIGINT/SIGTE
 
 ## 7. Deploy and startup (shape only)
 
-Production artifact packaging is **not defined** by the repository today. The only API start script is `pnpm --filter @workos-final/api start` (TypeScript source through `tsx`). The Owner/operator must decide the artifact form before Gate B.
+The host package is `deploy/`: environment example, systemd unit, Caddy example, and `quiesced-backup.sh`. The unit's main process is `tsx src/index.ts`, the same program as `pnpm --filter @workos-final/api start`. Node 24 and pnpm 11.15.1 match WorkOS Verify. Linux SIGTERM lease release is still unverified on a real host, so Gate B stays HOLD.
 
 Supported build commands on the exact release commit:
 

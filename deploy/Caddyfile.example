@@ -1,0 +1,9 @@
+# TLS terminates here. The API stays on loopback.
+# The site address is the hostname only. The upstream port must equal PORT.
+# header_up replaces a client-supplied forwarded chain with the address Caddy accepted.
+{$WORKOS_PUBLIC_HOST} {
+	reverse_proxy 127.0.0.1:8787 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
