@@ -1,6 +1,6 @@
 # R05 first company pilot
 
-Local candidate. Synthetic rehearsal only. This document does not authorize a real organization, a public deploy, or the import of RC PUBLIMEDIA data.
+Functional baseline integrated on main by PR #148. This document does not authorize a real organization, a public deploy, or copying company records into Git. The designated company and the activation procedure are in R05_HUB_MEDIA_ACTIVATION_V1.md.
 
 ```text
 REPOSITORY = office952/workos-po
@@ -13,7 +13,7 @@ PUBLIC_DEPLOY = NO
 TARGET = R05_PILOT_ACTIVATION_READY_FOR_OWNER_REVIEW
 ```
 
-The validation direction is RC PUBLIMEDIA SRL / P-Media, an advertising-production company. The product stays one SaaS codebase. Nothing in the engine is named for that company.
+The earlier validation direction was RC PUBLIMEDIA SRL / P-Media. That designation is superseded. The product stays one SaaS codebase. Nothing in the engine is named for a company.
 
 ## Readiness matrix
 

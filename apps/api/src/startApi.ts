@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { openProvisionedControlPlane } from "./cloud/provision.js";
+import { createObjectStore } from "./documents/objectStore.js";
 import { isCloudRootConfigured, resolveCloudRoot } from "./cloud/paths.js";
 import { createRuntimeRegistry } from "./cloud/runtimeRegistry.js";
 import { opsLog } from "./ops/log.js";
@@ -57,6 +58,7 @@ export function startWorkosApi(
       try {
         assertProductionCloudPublicOrigin(env);
         staticRoot = assertProductionStaticRoot(env);
+        createObjectStore(env);
       } catch (error) {
         settleError(error);
         return;
