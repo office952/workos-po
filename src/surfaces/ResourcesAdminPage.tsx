@@ -21,6 +21,7 @@ import { LoadingIndicator } from "../components/LoadingIndicator";
 import { StatusBadge } from "../components/StatusBadge";
 import { TextField } from "../components/TextField";
 import { AssemblyOperationCostPolicyPanel } from "./AssemblyOperationCostPolicyPanel";
+import { CostLedgerBoard } from "./CostLedgerBoard";
 import { invalidateAfterCostEvidenceChange } from "../data/invalidation";
 import { invalidateResources, writeResource } from "../data/resourceCache";
 import { resourceKeys } from "../data/resourceKeys";
@@ -328,6 +329,7 @@ export function ResourcesAdminPage() {
       ) : null}
       {loadState === "ready" ? (
         <>
+          <CostLedgerBoard rows={rows} selected={filter} onSelect={setFilter} />
           <AdminRegistry
             label="Costuri"
             list={
@@ -339,9 +341,6 @@ export function ResourcesAdminPage() {
                     searchPlaceholder="Plexiglas, CNC, manoperă…"
                     searchValue={query}
                     onSearchChange={setQuery}
-                    chips={[...COST_REGISTRY_FILTERS]}
-                    selectedChip={filter}
-                    onChipChange={(id) => setFilter(id as CostRegistryFilterId)}
                     meta={`${filteredRows.length} din ${rows.length}`}
                   />
                 </div>

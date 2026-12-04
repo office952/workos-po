@@ -434,9 +434,14 @@ async function supervise(ctx) {
   const ui = await asAccount(ctx, "productionA", "production-supervise");
   try {
     await ui.go(`/lucrari/${encodeURIComponent(ctx.state.ids.jobId)}`);
-    if (await ui.canClick("Preia problema")) await ui.click("Preia problema");
-    await ui.click("Marchează rezolvată");
-    await ui.settle(1200);
+    for (let n = 0; n < 8; n += 1) {
+      const canTake = await ui.canClick("Preia problema");
+      const canResolve = await ui.canClick("Marchează rezolvată");
+      if (!canTake && !canResolve) break;
+      if (canTake) await ui.click("Preia problema");
+      if (await ui.canClick("Marchează rezolvată")) await ui.click("Marchează rezolvată");
+      await ui.settle(1200);
+    }
     const record = await ui.api(`/api/jobs/${encodeURIComponent(ctx.state.ids.jobId)}/record`);
     const issues = record.body?.record?.issues ?? [];
     ctx.check("EXE-3 Producție took over and resolved the reported issue (server)", issues.length > 0 && issues.every((i) => i.status === "RESOLVED"), issues.map((i) => i.status));
@@ -1329,14 +1334,26 @@ async function companyForm(ctx) {
       await ui.settle(400);
       const m = await ui.page.eval(`(() => {
         const rows = [...document.querySelectorAll('.adm-field[data-variant="text"]')];
+        const widthOf = (measure) => {
+          const input = rows.find((r) => r.dataset.measure === measure)?.querySelector('input');
+          return input ? input.getBoundingClientRect().width : 0;
+        };
         const inputs = rows.map((r) => r.querySelector('input')).filter(Boolean);
         const main = document.querySelector('.adm-section');
-        const minRatio = Math.min(...inputs.map((i) => i.getBoundingClientRect().width / (main ? main.getBoundingClientRect().width : innerWidth)));
+        const column = main ? main.getBoundingClientRect().width : innerWidth;
+        const wide = widthOf('wide');
+        const short = widthOf('short');
         const clipped = inputs.filter((i) => i.getBoundingClientRect().right > innerWidth + 1).length;
-        return { rows: rows.length, minRatio, clipped, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+        return {
+          rows: rows.length,
+          wideRatio: column > 0 ? wide / column : 0,
+          shortNarrower: short > 0 && short < wide - 8,
+          clipped,
+          overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        };
       })()`);
       ctx.check(`FORM Date firmă ${w}px ${theme}: 8 text fields, no clipping or page overflow`, m.rows === 8 && m.clipped === 0 && !m.overflow, m);
-      ctx.check(`FORM Date firmă ${w}px ${theme}: inputs use the wide value column`, m.minRatio >= (w >= 1000 ? 0.45 : 0.85), Math.round(m.minRatio * 100) / 100);
+      ctx.check(`FORM Date firmă ${w}px ${theme}: address uses the value column and a short code is narrower`, m.wideRatio >= (w >= 1000 ? 0.45 : 0.85) && (w >= 1000 ? m.shortNarrower : true), { wideRatio: Math.round(m.wideRatio * 100) / 100, shortNarrower: m.shortNarrower });
       await ui.shot("FORM_OWNER_company-long-values", { step: "FORM", role: "Proprietar", state: "Date firmă: valori lungi, nesalvate" }, { full: true });
       if (w === 1440 && theme === "light") {
         await ui.fill("IBAN", "RO00 GRESIT");

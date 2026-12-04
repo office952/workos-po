@@ -63,9 +63,11 @@ type AdminFieldProps = {
   ariaLabel?: string;
   /**
    * "value" (default): short numeric value aligned right, as on every existing page.
-   * "text": long free text (names, addresses, identifiers) taking the full value column.
+   * "text": free text. Width follows `measure`, not the page.
    */
   variant?: "value" | "text";
+  /** How wide the value is. A code or a percent does not take the whole column. */
+  measure?: "short" | "medium" | "wide";
 };
 
 export function AdminField({
@@ -82,15 +84,19 @@ export function AdminField({
   inputMode = "text",
   ariaLabel,
   variant = "value",
+  measure,
 }: AdminFieldProps) {
   const modified = !readOnly && baseline !== undefined && value !== baseline;
   const helpId = help ? `${id}-help` : undefined;
   const noteId = modified || error ? `${id}-note` : undefined;
+  const helpText = typeof help === "string" ? help : null;
+  const discloseHelp = helpText !== null && helpText.length > 110;
   return (
     <div
       className="adm-field"
       data-state={error ? "error" : modified ? "modified" : readOnly ? "read-only" : "normal"}
       data-variant={variant === "text" ? "text" : undefined}
+      data-measure={measure}
     >
       <div className="adm-field__copy">
         {readOnly ? (
@@ -103,7 +109,12 @@ export function AdminField({
             {label}
           </label>
         )}
-        {help ? (
+        {help && discloseHelp ? (
+          <details className="adm-field__guide">
+            <summary>De ce contează</summary>
+            <p id={helpId}>{help}</p>
+          </details>
+        ) : help ? (
           <p className="adm-field__help" id={helpId}>
             {help}
           </p>

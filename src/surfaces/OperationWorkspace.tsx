@@ -726,6 +726,49 @@ export function OperationWorkspace({
               {currentTask.activeParticipantsLabel ? <p>Lucrează acum: {currentTask.activeParticipantsLabel}</p> : null}
               <p className="execution-next__reason">{currentActionReason}</p>
               {currentTask.completionParticipationBlock && currentTask.completionParticipationBlock !== currentActionReason ? <p>{currentTask.completionParticipationBlock}</p> : null}
+              <div className="cluster">
+                {currentTask.canClaimStart ? (
+                  <Button
+                    disabled={actionState === "pending" || identified !== true}
+                    onClick={() => void start(currentTask)}
+                  >
+                    {currentTask.status === "IN_PROGRESS" ? "Continuă operația" : "Pornește operația"}
+                  </Button>
+                ) : null}
+                {currentTask.canLeave ? <Button variant="secondary" disabled={actionState === "pending" || identified !== true}
+                  onClick={() => void runExternal(() => leaveExecutionTask(currentTask.taskId), "Ieșirea din operație nu a putut fi înregistrată.")}>Ieși din operație</Button> : null}
+                {currentTask.canStartMachineRun ? (
+                  <Button
+                    variant="secondary"
+                    disabled={actionState === "pending" || identified !== true}
+                    onClick={() => void startRun(currentTask)}
+                  >
+                    Pornește utilajul
+                  </Button>
+                ) : null}
+                {currentTask.canStopMachineRun ? (
+                  <Button
+                    variant="secondary"
+                    disabled={actionState === "pending" || identified !== true}
+                    onClick={() => void stopRun(currentTask)}
+                  >
+                    Oprește utilajul
+                  </Button>
+                ) : null}
+                {!currentTask.qualityControl &&
+                (currentTask.canComplete || currentTask.completionBlockedByActiveMachineRun) ? (
+                  <Button
+                    disabled={
+                      actionState === "pending" ||
+                      identified !== true ||
+                      currentTask.completionBlockedByActiveMachineRun
+                    }
+                    onClick={() => void complete(currentTask)}
+                  >
+                    Finalizează operația
+                  </Button>
+                ) : null}
+              </div>
             {currentTask.executionMode === "EXTERNAL" ? (
               <div className="stack" data-testid="external-production">
                 <InfoRow
@@ -913,49 +956,6 @@ export function OperationWorkspace({
             {actionError ? (
               <ActionNotice kind={actionErrorKind} message={actionError} noticeRef={actionNoticeRef} />
             ) : null}
-            <div className="cluster">
-              {currentTask.canClaimStart ? (
-                <Button
-                  disabled={actionState === "pending" || identified !== true}
-                  onClick={() => void start(currentTask)}
-                >
-                  {currentTask.status === "IN_PROGRESS" ? "Continuă operația" : "Pornește operația"}
-                </Button>
-              ) : null}
-              {currentTask.canLeave ? <Button variant="secondary" disabled={actionState === "pending" || identified !== true}
-                onClick={() => void runExternal(() => leaveExecutionTask(currentTask.taskId), "Ieșirea din operație nu a putut fi înregistrată.")}>Ieși din operație</Button> : null}
-              {currentTask.canStartMachineRun ? (
-                <Button
-                  variant="secondary"
-                  disabled={actionState === "pending" || identified !== true}
-                  onClick={() => void startRun(currentTask)}
-                >
-                  Pornește utilajul
-                </Button>
-              ) : null}
-              {currentTask.canStopMachineRun ? (
-                <Button
-                  variant="secondary"
-                  disabled={actionState === "pending" || identified !== true}
-                  onClick={() => void stopRun(currentTask)}
-                >
-                  Oprește utilajul
-                </Button>
-              ) : null}
-              {!currentTask.qualityControl &&
-              (currentTask.canComplete || currentTask.completionBlockedByActiveMachineRun) ? (
-                <Button
-                  disabled={
-                    actionState === "pending" ||
-                    identified !== true ||
-                    currentTask.completionBlockedByActiveMachineRun
-                  }
-                  onClick={() => void complete(currentTask)}
-                >
-                  Finalizează operația
-                </Button>
-              ) : null}
-            </div>
             </section>
             <div className="execution-context">
               <h3 className="execution-context__title">Operația pe scurt</h3>

@@ -7,6 +7,7 @@ import { JobRecordHistory } from "./jobRecord/JobRecordHistory";
 import { JobRecordIssues } from "./jobRecord/JobRecordIssues";
 import { JobRecordOperations } from "./jobRecord/JobRecordOperations";
 import { JobRecordPeople } from "./jobRecord/JobRecordPeople";
+import { JobSituationBrief } from "./jobRecord/JobSituationBrief";
 import { JobRecordSummary, type JobSummaryContext } from "./jobRecord/JobRecordSummary";
 import "../styles/surfaces/job-record.css";
 
@@ -66,14 +67,23 @@ export function JobRecordView({
   return (
     <div className="job-record job-record-sections">
       <Section active={section} section="situatie">
-        {record?.hours ? <JobRecordSummary record={record} context={summaryContext} operationHref={operationHref} /> : record ? (
-          <section className="job-record__section" aria-label="Situația lucrării">
-            <h2>Situația lucrării</h2>
+        {record ? (
+          <JobSituationBrief
+            record={record}
+            plan={plan}
+            productionFinished={productionFinished}
+            context={summaryContext}
+            operationHref={operationHref}
+            economics={economics}
+          />
+        ) : null}
+        {record?.hours ? <JobRecordSummary record={record} operationHref={operationHref} /> : record ? (
+          <section className="job-record__section" aria-label="Evidența orelor">
+            <h2>Evidența orelor</h2>
             <p>Evidența orelor, a duratei calendaristice și a timpului de utilaj nu este disponibilă.</p>
           </section>
         ) : null}
         {record ? <JobRecordIssues record={record} operationHref={operationHref} /> : null}
-        {economics}
       </Section>
       <Section active={section} section="operatii">
         {supervision}

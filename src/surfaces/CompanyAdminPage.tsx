@@ -50,6 +50,17 @@ const GROUPS: readonly { title: string; fields: readonly string[] }[] = [
   { title: "Date bancare pe documente", fields: ["iban", "bank"] },
 ];
 
+const FIELD_MEASURE: Record<string, "short" | "medium" | "wide"> = {
+  legalName: "medium",
+  brand: "medium",
+  fiscalId: "short",
+  tradeRegister: "short",
+  address: "wide",
+  locality: "short",
+  iban: "medium",
+  bank: "medium",
+};
+
 const SAVE_EFFECTS = [
   "Salvarea creează o versiune nouă a datelor firmei, cu autorul și momentul modificării.",
   "Ofertele noi folosesc datele noi.",
@@ -239,6 +250,7 @@ export function CompanyAdminPage() {
                         readOnly={!canEdit}
                         disabled={pending}
                         variant="text"
+                        measure={FIELD_MEASURE[field] ?? "wide"}
                         error={issues.find((issue) => issue.field === field)?.reason ?? null}
                         onChange={(value) => setDraft({ ...draft, [field]: value })}
                       />

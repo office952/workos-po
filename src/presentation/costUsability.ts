@@ -9,9 +9,56 @@ export const COST_REGISTRY_FILTERS = [
   { id: "manopera", label: "Manoperă" },
   { id: "servicii", label: "Operații și servicii" },
   { id: "de-confirmat", label: "De confirmat" },
+  { id: "lipsa", label: "Cost lipsă" },
 ] as const;
 
 export type CostRegistryFilterId = (typeof COST_REGISTRY_FILTERS)[number]["id"];
+
+export type CostLedgerAccount = {
+  id: CostRegistryFilterId;
+  label: string;
+  total: number;
+  confirmed: number;
+  verify: number;
+  missing: number;
+};
+
+function tally(rows: readonly CostEvidenceRowTransport[]): Pick<CostLedgerAccount, "total" | "confirmed" | "verify" | "missing"> {
+  const counts = { total: rows.length, confirmed: 0, verify: 0, missing: 0 };
+  for (const row of rows) {
+    const state = presentCostVerification(row);
+    if (state === "confirmed") counts.confirmed += 1;
+    else if (state === "verify") counts.verify += 1;
+    else counts.missing += 1;
+  }
+  return counts;
+}
+
+/** Categories the registry already knows, plus the gap views. Empty categories are omitted. */
+export function presentCostLedger(rows: readonly CostEvidenceRowTransport[]): CostLedgerAccount[] {
+  const accounts: CostLedgerAccount[] = [
+    { id: "all", label: "Toate", ...tally(rows) },
+  ];
+  const categories: { id: CostRegistryFilterId; label: string; category: CostCategoryId }[] = [
+    { id: "materiale", label: "Materiale", category: "materiale" },
+    { id: "manopera", label: "Manoperă", category: "manopera" },
+    { id: "servicii", label: "Operații și servicii", category: "servicii" },
+  ];
+  for (const category of categories) {
+    const matching = rows.filter((row) => costCategoryFromKindLabel(row.kindLabel) === category.category);
+    if (matching.length === 0) continue;
+    accounts.push({ id: category.id, label: category.label, ...tally(matching) });
+  }
+  const verify = rows.filter((row) => presentCostVerification(row) === "verify");
+  if (verify.length > 0) {
+    accounts.push({ id: "de-confirmat", label: "De confirmat", ...tally(verify) });
+  }
+  const missing = rows.filter((row) => presentCostVerification(row) === "missing");
+  if (missing.length > 0) {
+    accounts.push({ id: "lipsa", label: "Cost lipsă", ...tally(missing) });
+  }
+  return accounts;
+}
 
 export type CostCategoryId = "materiale" | "manopera" | "servicii" | "unknown";
 
@@ -178,6 +225,8 @@ export function filterCostRegistryRows(
         return true;
       case "de-confirmat":
         return verification === "verify";
+      case "lipsa":
+        return verification === "missing";
       case "materiale":
       case "manopera":
       case "servicii":

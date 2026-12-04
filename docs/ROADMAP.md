@@ -10,7 +10,29 @@ NO PARTIAL PRODUCTION CUTOVER
 NO PARALLEL PRODUCT TRUTH
 ```
 
-## Current status (2026-12-03)
+## Current status (2026-12-03, R05 local candidate)
+
+R00 is integrated on `main` by PR #144. R01 is integrated on `main` by PR #145. R02 and R03 are integrated on `main` by PR #146. R04 is integrated on `main` by PR #147. `origin/main` is `99f6344a058752a6fc4f3d0cc8a52407bebaf735`. R05 is a local candidate on `feat/r05-first-real-company-pilot` at that same SHA, plus the documents in this candidate. The synthetic rehearsal passed. It is not a real-company pilot, not a public deploy, and not integrated.
+
+```text
+MAIN = 99f6344a058752a6fc4f3d0cc8a52407bebaf735
+R00 = INTEGRATED_ON_MAIN (PR #144)
+R01 = INTEGRATED_ON_MAIN (PR #145)
+R02_R03 = INTEGRATED_ON_MAIN (PR #146)
+R04 = INTEGRATED_ON_MAIN (PR #147)
+R04_MANDATORY_MFA_HOSTED_STORAGE_REAL_PREFLIGHT_DEPLOY = HOLD
+R05 = FIRST_REAL_COMPANY_PILOT / LOCAL_CANDIDATE / SYNTHETIC_REHEARSAL_PASS / REAL_ACTIVATION_NOT_AUTHORIZED
+R06 = COMMERCIAL_LAUNCH / NOT_AUTHORIZED
+R07 = PRODUCT_EXPANSION / NOT_AUTHORIZED
+PILOT_GATE_A = HOLD
+PILOT_GATE_B = HOLD
+DEPLOY_PRODUCTION = HOLD / NOT_AUTHORIZED
+REAL_DATA = NO
+```
+
+Detail of the candidate: `docs/architecture/R05_FIRST_COMPANY_PILOT_V1.md`. Gate A and Gate B stay HOLD. The block below is the record from earlier on 2026-12-03, before R04 was recorded as merged. Its statement that R04 is still in implementation is superseded by this block.
+
+## Previous status (2026-12-03, before the R04 merge record)
 
 R00 is integrated on `main` by PR #144. R01 is integrated on `main` by PR #145. R02 and R03 are integrated on `main` by PR #146. The merge commit is `775afd070f05953f8f62222b19c23cfa6d4f74c9`. R04 implementation is authorized on `feat/r04-saas-production-foundation`. The local candidate covers the security foundation and the authorized operational domains. It does not deploy, turn on MFA, attach hosted object storage, enable scoped roles by default, or run a real preflight.
 
@@ -29,7 +51,7 @@ PILOT_GATE_B = HOLD
 DEPLOY_PRODUCTION = HOLD / NOT_AUTHORIZED
 ```
 
-The 2026-12-01 block below is that date's record. Its statements that R02/R03 are not integrated, and that R04 is not authorized, are superseded by this block.
+The 2026-12-01 block below is that date's record. Its statements that R02/R03 are not integrated, and that R04 is not authorized, are superseded by the blocks above.
 
 ## Previous status (2026-12-01)
 

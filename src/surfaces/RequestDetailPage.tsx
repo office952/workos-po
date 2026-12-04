@@ -33,6 +33,7 @@ import {
   readConfiguratorSession,
   writeConfiguratorSession,
 } from "../session/configuratorSession";
+import { CommercialObject } from "./requests/CommercialObject";
 import { RequestOfferPreview } from "./requests/RequestOfferPreview";
 import { ObligationsPanel } from "./requests/ObligationsPanel";
 import { RequestMoreMenu, type RequestMenuAction } from "./requests/RequestMoreMenu";
@@ -365,6 +366,7 @@ export function RequestDetailPage({ requestId, search = window.location.search }
       ) : null}
       {detail ? (
         <>
+          <CommercialObject detail={detail} />
           {detail.installationObligation ? (
             <InstallationObligationAlerts obligation={detail.installationObligation} placement="page" />
           ) : null}

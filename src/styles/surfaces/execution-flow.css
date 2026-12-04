@@ -81,9 +81,10 @@
 }
 
 .execution-next .cluster .button--primary {
-  min-height: 48px;
+  flex: 1 1 100%;
+  min-height: 52px;
   padding-inline: 18px;
-  font-size: 15px;
+  font-size: 17px;
 }
 
 .execution-context {

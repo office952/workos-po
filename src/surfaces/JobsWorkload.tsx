@@ -148,10 +148,15 @@ export function JobsWorkload({ active = true }: { active?: boolean }) {
       </div>
       {total === 0 ? <EmptyState title="Nu există operații deschise." description="Operațiile apar aici după trimiterea lucrării în producție." /> : shown === 0 ? <EmptyState title="Nicio operație pentru această căutare." /> : null}
       {shownUnassigned.length > 0 ? <SurfacePanel variant="flush" label="Resurse de verificat" title="Resurse de verificat" description="O resursă lipsește sau trebuie aleasă dintre mai multe variante eligibile.">{rows(shownUnassigned)}</SurfacePanel> : null}
-      <div className="jobs-workload__groups">{shownProviders.map(group => <SurfacePanel key={`${group.provider.kind}:${group.provider.id}`} variant="flush" label={group.provider.label} title={group.provider.label}
+      <div className="jobs-workload__groups">{shownProviders.map(group => {
+        const live = group.shownTasks.filter(task => task.status === "IN_PROGRESS");
+        const queued = group.shownTasks.filter(task => task.status !== "IN_PROGRESS");
+        return <SurfacePanel key={`${group.provider.kind}:${group.provider.id}`} variant="flush" label={group.provider.label} title={group.provider.label}
         meta={<div className="jobs-workload__summary"><span>{group.shownTasks.length} operații afișate</span>{showEstimates ? <><span>{query.trim() ? "Întregul utilaj / zonă: " : ""}{formatKnownQueuedEffort(group.knownQueuedMinutes, group.unknownEffortCount)}</span>{group.unknownEffortCount > 0 ? <span>{formatUnknownEffortCount(group.unknownEffortCount)}</span> : null}</> : null}</div>}>
-        {rows(group.shownTasks)}
-      </SurfacePanel>)}</div>
+        {live.length > 0 ? <div className="jobs-workload__now"><p>Acum pe acest utilaj sau în această zonă</p>{rows(live)}</div> : null}
+        {queued.length > 0 ? rows(queued) : null}
+      </SurfacePanel>;
+      })}</div>
       {shownManual.length > 0 ? <SurfacePanel variant="flush" label="Operații fără utilaj obligatoriu" title="Operații fără utilaj obligatoriu" description="Nu este necesară alocarea unui utilaj sau a unei zone pentru aceste operații.">{rows(shownManual)}</SurfacePanel> : null}
     </> : null}
   </section>;

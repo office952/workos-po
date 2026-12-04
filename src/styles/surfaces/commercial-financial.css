@@ -167,6 +167,37 @@
   font: 400 12px/1.35 var(--font-sans);
 }
 
+.cfc-pva__lines {
+  margin-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.cfc-pva__lines:not([open]) > :not(summary) {
+  display: none;
+}
+
+.cfc-pva__lines summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 0;
+  color: var(--color-text-primary);
+  font: 600 15px/1.3 var(--font-sans);
+  cursor: pointer;
+}
+
+.cfc-pva__lines summary span {
+  color: var(--color-text-secondary);
+  font: 500 13px/1 var(--font-mono);
+}
+
+.cfc-pva__lines summary:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
 .cfc-pva__table-wrap {
   overflow-x: auto;
 }
