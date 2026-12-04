@@ -39,21 +39,19 @@ function CurrentActivity({ tasks, operationHref }: { tasks: readonly WorkHoursTa
   );
 }
 
-export function JobRecordSummary({ record, context, operationHref }: { record: JobRecord; context?: JobSummaryContext; operationHref?: (id: string) => string }) {
+export function JobRecordSummary({ record, operationHref }: { record: JobRecord; operationHref?: (id: string) => string }) {
   const hours = record.hours;
   const activeTasks = hours?.tasks.filter((task) => task.status === 'IN_PROGRESS') ?? [];
   if (!hours) return null;
   return (
     <section className="job-record__summary" aria-label="Totalurile lucrării">
       <header className="job-record__summary-header">
-        <h2>Situația lucrării</h2>
+        <h2>Evidența orelor</h2>
         <div>
           <span>Citire: {moment(hours.asOf)}</span>
           <Button variant="secondary" onClick={() => invalidateResources(resourceKeys.jobRecord(record.jobId))}>Actualizează evidența</Button>
         </div>
       </header>
-      {context?.progressLabel ? <div className="job-record__progress"><strong>Progresul producției</strong><span>{context.progressLabel}</span></div> : null}
-      {context?.attentionLabel ? <div className="job-record__attention"><span>{context.attentionLabel}</span>{operationHref ? <a href={operationHref('')}>Vezi operațiile</a> : null}</div> : null}
       <CurrentActivity tasks={activeTasks} operationHref={operationHref} />
       <div className="job-record__metrics">
         <div><span><RecordIcon kind="hours" />Ore de muncă înregistrate</span><strong>{hours.totalLabel}</strong><p>Suma contribuțiilor persoanelor{hours.applicableTasks === 0 ? ' · producție externă' : hours.complete ? '' : ' · total parțial sau provizoriu'}</p></div>

@@ -142,6 +142,11 @@ function EconomicsBody({ model }: { model: JobEconomicsModel }) {
         </p>
       ) : null}
       {model.lines.length > 0 ? (
+        <details className="cfc-pva__lines">
+          <summary>
+            Resurse, linie cu linie
+            <span>{model.lines.length}</span>
+          </summary>
         <div className="cfc-pva__table-wrap" role="region" aria-label="Resurse planificate și consumate" tabIndex={0}>
           <table className="cfc-pva__table">
             <thead>
@@ -180,6 +185,7 @@ function EconomicsBody({ model }: { model: JobEconomicsModel }) {
             </tbody>
           </table>
         </div>
+        </details>
       ) : null}
       <ul className="cfc-pva__notes">
         {model.notes.map((note) => (

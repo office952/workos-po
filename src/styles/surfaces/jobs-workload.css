@@ -10,6 +10,10 @@
 .jobs-workload__options label { display: flex; gap: 8px; align-items: center; min-height: 44px; }
 .jobs-workload :is(a, button, input, select, textarea):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
 .jobs-workload__groups { display: grid; gap: 24px; min-width: 0; }
+.jobs-workload__now { margin: 0 0 8px; padding: 4px 0 8px; border-bottom: 2px solid var(--shell-signal); }
+.jobs-workload__now > p { margin: 0; color: var(--shell-signal); font: 600 12px/1.3 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.jobs-workload__now .jobs-workload__row { border-top: 0; }
+.jobs-workload__now .jobs-workload__identity > a { font-size: 18px; }
 .jobs-workload .ui-panel { min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-panel); }
 .jobs-workload__summary { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--color-text-secondary); }
 .jobs-workload__rows { list-style: none; margin: 0; padding: 0; }

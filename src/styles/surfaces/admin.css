@@ -515,6 +515,34 @@
   line-height: 1.45;
 }
 
+.adm-field__guide {
+  margin-top: 4px;
+}
+
+.adm-field__guide:not([open]) > :not(summary) {
+  display: none;
+}
+
+.adm-field__guide summary {
+  min-height: 44px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-field__guide summary:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+.adm-field__guide p {
+  margin: 0 0 8px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-label);
+  line-height: 1.45;
+}
+
 .adm-field__value {
   display: flex;
   flex-direction: column;
@@ -596,6 +624,16 @@
   font-weight: 500;
   text-align: left;
   text-overflow: ellipsis;
+}
+
+.adm-field[data-variant="text"][data-measure="short"] .adm-input--text,
+.adm-field[data-variant="text"][data-measure="short"] .adm-field__readonly {
+  max-width: 14rem;
+}
+
+.adm-field[data-variant="text"][data-measure="medium"] .adm-input--text,
+.adm-field[data-variant="text"][data-measure="medium"] .adm-field__readonly {
+  max-width: 28rem;
 }
 
 .adm-field[data-variant="text"] .adm-field__readonly {

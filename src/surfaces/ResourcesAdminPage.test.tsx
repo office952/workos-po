@@ -151,8 +151,8 @@ describe("ResourcesAdminPage", () => {
     stubAdmin();
     const user = userEvent.setup();
     render(<ResourcesAdminPage />);
-    await screen.findByRole("button", { name: "Materiale" });
-    await user.click(screen.getByRole("button", { name: "Materiale" }));
+    const ledger = await screen.findByRole("region", { name: "Registrul economic" });
+    await user.click(within(ledger).getByRole("button", { name: /^Materiale/ }));
 
     expect(screen.getByRole("button", { name: /Plexiglas 3 mm opal/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Profil aluminiu/ })).toBeInTheDocument();
@@ -165,17 +165,17 @@ describe("ResourcesAdminPage", () => {
     stubAdmin();
     const user = userEvent.setup();
     render(<ResourcesAdminPage />);
-    await screen.findByRole("button", { name: "Manoperă" });
+    const ledger = await screen.findByRole("region", { name: "Registrul economic" });
 
-    await user.click(screen.getByRole("button", { name: "Manoperă" }));
+    await user.click(within(ledger).getByRole("button", { name: /^Manoperă/ }));
     expect(screen.getByRole("button", { name: /Manoperă vinil față/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /CNC față/ })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Operații și servicii" }));
+    await user.click(within(ledger).getByRole("button", { name: /^Operații și servicii/ }));
     expect(screen.getByRole("button", { name: /CNC față/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Plexiglas/ })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "De confirmat" }));
+    await user.click(within(ledger).getByRole("button", { name: /^De confirmat/ }));
     expect(screen.getByRole("button", { name: /Plexiglas 3 mm opal/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /CNC față/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /ACM 3 mm fără cost/ })).not.toBeInTheDocument();

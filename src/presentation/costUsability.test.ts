@@ -10,6 +10,7 @@ import {
   filterCostRegistryRows,
   matchesCostSearch,
   parseCostAmountDraft,
+  presentCostLedger,
   presentCostVerification,
 } from "./costUsability";
 
@@ -135,5 +136,20 @@ describe("cost usability presentation", () => {
     ]);
     expect(matchesCostSearch(plexi, "PLEXI")).toBe(true);
     expect(filterCostRegistryRows(rows, "all", "")[0]?.resourceId).toBe("aluminium_return_profile");
+    const missing = row({
+      resourceId: "acm",
+      resourceLabel: "ACM",
+      evidenceRowId: null,
+      amount: null,
+      amountDisplay: null,
+      classificationLabel: null,
+      sourceLabel: null,
+    });
+    expect(filterCostRegistryRows([missing, plexi], "lipsa", "").map((item) => item.resourceId)).toEqual(["acm"]);
+    const ledger = presentCostLedger([missing, plexi, cnc]);
+    expect(ledger.find((account) => account.id === "materiale")?.missing).toBe(1);
+    expect(ledger.find((account) => account.id === "lipsa")?.total).toBe(1);
+    expect(ledger.find((account) => account.id === "servicii")?.total).toBe(1);
+    expect(ledger.some((account) => account.id === "manopera")).toBe(false);
   });
 });

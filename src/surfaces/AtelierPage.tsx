@@ -23,7 +23,7 @@ import {
 import { useResource } from "../data/useResource";
 import { SlicePage } from "../layout/SlicePage";
 import { presentInboxContext, presentInboxLane, inboxLaneLabel } from "../presentation/inboxLane";
-import type { InboxTaskLane } from "../api/types";
+import type { InboxTaskLane, InboxTaskTransport } from "../api/types";
 import "../styles/surfaces/atelier.css";
 import { matchesSearch } from "../presentation/listFilter";
 import { statusTone } from "../presentation/statusTone";
@@ -34,6 +34,88 @@ import { atelierHref, executionHref } from "../routing/appRoute";
 /** N-018 · the way back is named after where it really leads. */
 function returnLabel(returnTo: string): string {
   return returnTo.startsWith("/lucrari/") ? "Revino la fișa lucrării" : "Revino la operație";
+}
+
+function taskHref(task: InboxTaskTransport, jobId: string | null): string {
+  return executionHref(task.planId, { taskId: task.taskId, jobId: task.jobId ?? jobId });
+}
+
+function taskIdentity(task: InboxTaskTransport): string {
+  return `${task.seqLabel ? `${task.seqLabel} ` : ""}${task.processLabel} · ${task.scopeLabel}`;
+}
+
+function LaneList({
+  lane,
+  label,
+  tasks,
+  jobId,
+}: {
+  lane: InboxTaskLane;
+  label: string;
+  tasks: readonly InboxTaskTransport[];
+  jobId: string | null;
+}) {
+  if (tasks.length === 0) return null;
+  return (
+    <section className="atelier-lane" data-lane={lane} aria-labelledby={`atelier-lane-${lane}`}>
+      <h2 className="atelier-lane__title" id={`atelier-lane-${lane}`}>{label}{" "}<span>{tasks.length}</span></h2>
+      <Worklist variant="operational" label={label}>
+        {tasks.map((task) => {
+          const presented = presentInboxLane(task);
+          return (
+            <WorklistRow
+              key={task.taskId}
+              variant="operational"
+              href={taskHref(task, jobId)}
+              identity={taskIdentity(task)}
+              identityDetail={lane === "in_progress_mine" || lane === "available_ready" ? task.providerLabel ?? undefined : presented.reason}
+              context={presentInboxContext(task)}
+              actionLabel={presented.actionLabel}
+            />
+          );
+        })}
+      </Worklist>
+    </section>
+  );
+}
+
+/** The operator's floor: the operation in hand, then what can start, then what cannot. */
+function AtelierFloor({
+  groups,
+  jobId,
+}: {
+  groups: { lane: InboxTaskLane; label: string; tasks: InboxTaskTransport[] }[];
+  jobId: string | null;
+}) {
+  const now = groups.find((group) => group.lane === "in_progress_mine");
+  const ready = groups.find((group) => group.lane === "available_ready");
+  const hero = now?.tasks[0] ?? ready?.tasks[0] ?? null;
+  const heroFromNow = Boolean(now?.tasks[0]);
+  const holds = groups.filter((group) => group.lane !== "in_progress_mine" && group.lane !== "available_ready");
+  return (
+    <div className="atelier-floor">
+      {hero ? (
+        <article className="atelier-now" data-live={heroFromNow ? "true" : "false"}>
+          <p className="atelier-now__kicker">{heroFromNow ? "Execuți acum" : "Poți porni"}</p>
+          <h2>{taskIdentity(hero)}</h2>
+          <p>{presentInboxContext(hero)}</p>
+          {hero.providerLabel ? <p>{hero.providerLabel}</p> : null}
+          {!heroFromNow ? <p>{presentInboxLane(hero).reason}</p> : null}
+          <a className="button button--primary atelier-now__action" href={taskHref(hero, jobId)}>
+            Deschide operația
+            <span className="u-visually-hidden"> {taskIdentity(hero)}</span>
+          </a>
+        </article>
+      ) : null}
+      <div className="atelier-queue">
+        <LaneList lane="in_progress_mine" label={now?.label ?? "În lucru de tine"} tasks={heroFromNow ? now!.tasks.slice(1) : []} jobId={jobId} />
+        <LaneList lane="available_ready" label={ready?.label ?? "Poate fi pornită"} tasks={heroFromNow ? (ready?.tasks ?? []) : (ready?.tasks.slice(1) ?? [])} jobId={jobId} />
+        {holds.map((group) => (
+          <LaneList key={group.lane} lane={group.lane} label={group.label} tasks={group.tasks} jobId={jobId} />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 type AtelierPageProps = {
@@ -334,35 +416,7 @@ export function AtelierPage({ jobId = null, returnTo = null, planId = null, task
           ) : null}
           <div className="atelier-toolbar"><label className="production-search"><span className="u-visually-hidden">Caută în atelier</span><input type="search" placeholder="Caută lucrare, client sau operație" value={query} onChange={event => setQuery(event.target.value)} /></label><span role="status">{shownTasks.length} din {tasks.length} operații</span></div>
           {query && shownTasks.length === 0 ? <EmptyState title="Nicio operație pentru această căutare." /> : null}
-          <div className="atelier-queue">
-            {laneGroups.map((group) => (
-              <section key={group.lane} className="atelier-lane" data-lane={group.lane} aria-labelledby={`atelier-lane-${group.lane}`}>
-              <h2 className="atelier-lane__title" id={`atelier-lane-${group.lane}`}>{group.label}{" "}<span>{group.tasks.length}</span></h2>
-              <Worklist
-                variant="operational"
-                label={group.label}
-              >
-                {group.tasks.map((task) => {
-                  const lane = presentInboxLane(task);
-                  return (
-                    <WorklistRow
-                      key={task.taskId}
-                      variant="operational"
-                      href={executionHref(task.planId, {
-                        taskId: task.taskId,
-                        jobId: task.jobId ?? jobId,
-                      })}
-                      identity={`${task.seqLabel ? `${task.seqLabel} ` : ""}${task.processLabel} · ${task.scopeLabel}`}
-                      identityDetail={group.lane === "in_progress_mine" ? task.providerLabel ?? undefined : group.lane === "available_ready" ? undefined : lane.reason}
-                      context={presentInboxContext(task)}
-                      actionLabel={lane.actionLabel}
-                    />
-                  );
-                })}
-              </Worklist>
-              </section>
-            ))}
-          </div>
+          <AtelierFloor groups={laneGroups} jobId={jobId} />
           <div className="ui-panel__pad">
             <p className="ui-note">
               Selectarea unei operații nu pornește lucrul.
