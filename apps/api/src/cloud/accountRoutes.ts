@@ -181,7 +181,10 @@ export function registerAccountRoutes(app: Hono<ApiEnv>): void {
     if (!session) return c.json({ error: "invalid_session" }, 401);
     const env = c.get("env") ?? process.env;
     return c.json({
-      ...accountSecurity(session.controlPlane, { user: session.user, sessionId: session.sessionId ?? "" }),
+      ...accountSecurity(session.controlPlane, {
+        user: session.user,
+        sessionId: session.sessionId ?? session.platformSessionId ?? "",
+      }),
       emailDeliveryAvailable: configuredAccessMessageSender(env) !== null,
       secondFactor: secondFactorPresentation(session.controlPlane.db, session.user.userId),
     });

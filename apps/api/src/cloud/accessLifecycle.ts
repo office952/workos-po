@@ -791,14 +791,22 @@ export function listOrganizationAccessEvents(controlPlane: ControlPlane, organiz
 export function accountSecurity(controlPlane: ControlPlane, input: { user: CloudUser; sessionId: string }) {
   const db = controlPlane.db;
   const row = readUserCredentialRow(db, input.user.userId);
-  const sessions = (db
-    .prepare(`SELECT session_id, created_at, last_seen_at, expires_at FROM platform_sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC`)
-    .all(input.user.userId, new Date().toISOString()) as Array<{ session_id: string; created_at: string; last_seen_at: string; expires_at: string }>).map((session) => ({
+  const now = new Date().toISOString();
+  const presentSession = (session: { session_id: string; created_at: string; last_seen_at: string; expires_at: string }) => ({
     createdAt: session.created_at,
     lastSeenAt: session.last_seen_at,
     expiresAt: session.expires_at,
     current: session.session_id === input.sessionId,
-  }));
+  });
+  const organizationSessions = db
+    .prepare(`SELECT session_id, created_at, last_seen_at, expires_at FROM platform_sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC`)
+    .all(input.user.userId, now) as Array<{ session_id: string; created_at: string; last_seen_at: string; expires_at: string }>;
+  const operatorSessions = db
+    .prepare(`SELECT session_id, created_at, last_seen_at, expires_at FROM platform_operator_sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at DESC`)
+    .all(input.user.userId, now) as Array<{ session_id: string; created_at: string; last_seen_at: string; expires_at: string }>;
+  const sessions = [...organizationSessions, ...operatorSessions]
+    .map(presentSession)
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   const events = presentEvents(controlPlane, db
     .prepare(`SELECT * FROM access_audit_events WHERE subject_user_id = ? ORDER BY created_at DESC LIMIT 20`)
     .all(input.user.userId) as Parameters<typeof presentEvents>[1]);
