@@ -401,11 +401,13 @@ function AppRuntime() {
   }
 
   if (cloud.platformOperator && cloud.user) {
+    const route = parseAppRoute(location.pathname);
+    const ownSecurity = route.name === "account-security";
     return (
       <AppShell
         contextLabel="Administrare platformă"
         mode="slice"
-        currentHref="/platform"
+        currentHref={ownSecurity ? "/cont/securitate" : "/platform"}
         capabilities={[]}
         account={{
           organizationName: "Administrare platformă",
@@ -415,7 +417,7 @@ function AppRuntime() {
           onLogout: () => cloud.logout(),
         }}
       >
-        <PlatformAdminPage />
+        {ownSecurity ? <AccountSecurityPage /> : <PlatformAdminPage />}
       </AppShell>
     );
   }

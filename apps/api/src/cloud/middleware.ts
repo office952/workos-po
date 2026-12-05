@@ -25,6 +25,23 @@ const PUBLIC_PATHS = new Set([
   ...PUBLIC_ACCOUNT_PATHS,
 ]);
 
+/**
+ * A platform operator has no organization session. These routes read and change
+ * only the account carried by that session. Every other path stays platform_scope.
+ */
+const PLATFORM_OPERATOR_OWN_ACCOUNT = new Set([
+  "GET /api/account/security",
+  "POST /api/account/second-factor/enrollment",
+  "POST /api/account/second-factor/confirm",
+  "POST /api/account/second-factor/revoke",
+  "POST /api/account/email-verification",
+]);
+
+function platformOperatorOwnAccount(method: string, path: string): boolean {
+  const normalized = method.toUpperCase() === "HEAD" ? "GET" : method.toUpperCase();
+  return PLATFORM_OPERATOR_OWN_ACCOUNT.has(`${normalized} ${path}`);
+}
+
 export function attachSinglePlaneRuntime(
   runtime: ProductSystemRuntime,
   env: NodeJS.ProcessEnv,
@@ -82,6 +99,12 @@ export function requireCloudSession(): MiddlewareHandler<ApiEnv> {
     }
     const resolved = controlPlane.resolveSession(rawToken);
     if (!resolved.ok) {
+      if (platform.ok && platformOperatorOwnAccount(c.req.method, c.req.path)) {
+        c.set("cloudUser", platform.user);
+        c.set("platformOperator", true);
+        await next();
+        return;
+      }
       if (platform.ok) {
         return c.json({ error: "platform_scope" }, 403);
       }
